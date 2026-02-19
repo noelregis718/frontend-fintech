@@ -9,22 +9,31 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 	const { data, loading, error, execute } = useApi(
 		async () => {
 			console.log('🔄 useGoals - Fetching goals with params:', params);
-			const response = await SavingsGoalService.getGoals(params);
-			console.log('✅ useGoals - Received response:', response);
-			
-			// Handle new response format with filters
-			if (response.data && response.data.success) {
-				return {
-					...response,
-					data: {
-						goals: response.data.data || [],
-						total: response.data.total || 0,
-						filters: response.data.filters || {}
-					}
-				};
+			try {
+				const response = await SavingsGoalService.getGoals(params);
+				console.log('✅ useGoals - Received response:', response);
+				
+				// Handle new response format with filters
+				if (response.data && response.data.success) {
+					return {
+						...response,
+						data: {
+							goals: response.data.data || [],
+							total: response.data.total || 0,
+							filters: response.data.filters || {}
+						}
+					};
+				}
+				
+				return response;
+			} catch (err) {
+				// Swallow 403 errors (forbidden/no access) and return empty to prevent UI noise
+				if (err.response && err.response.status === 403) {
+					console.warn('⚠️ useGoals - 403 Forbidden. Returning empty goals list.');
+					return { data: { success: true, data: [] } };
+				}
+				throw err;
 			}
-			
-			return response;
 		},
 		[params, isAuthenticated],
 		{ 

@@ -151,17 +151,17 @@ export default function PlaidAccounts() {
                 <Button
                   onClick={() => {
                     console.log('🔐 Setting fresh token...');
-                    const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI0YzdjZGI3Ni03YzU1LTQwNDMtODc5NC03Mjk5YzliNDBlNTQiLCJpYXQiOjE3NTY2NDk5MDcsImV4cCI6MTc1NjY1MDgwN30.mjIFD9f_kSVbr3Z-GILUs_rfYs44v6p6fpdHr4SOZ7Q";
-                    const refreshToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI0YzdjZGI3Ni03YzU1LTQwNDMtODc5NC03Mjk5YzliNDBlNTQiLCJpYXQiOjE3NTY2NDk5MDcsImV4cCI6MTc1NzI1NDcwN30.LJo3piUk1PL4E-jS6kZJSAYvdkHOq7rPpzC5Bd2duY0";
-                    localStorage.setItem('ankfin_token', token);
-                    localStorage.setItem('ankfin_refresh_token', refreshToken);
-                    toast.success('Token updated Refreshing data');
-                    setTimeout(() => loadAccounts(), 1000);
+                    const token = window.prompt("Enter token:");
+                    if (token) {
+                      localStorage.setItem('ankfin_token', token);
+                      toast.success('Token set');
+                      setTimeout(() => loadAccounts(), 1000);
+                    }
                   }}
                   size="sm"
                   variant="outline"
                 >
-                  Set Fresh Token
+                  Set Custom Token
                 </Button>
               </div>
             </div>

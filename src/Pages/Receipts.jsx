@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../services/auth/AuthContext';
 import { useReceipts } from '../hooks/useReceipts';
@@ -12,6 +12,8 @@ import ReceiptAnalytics from '../components/receipts/ReceiptAnalytics';
 import ReceiptUploader from '../components/receipts/ReceiptUploader';
 import ReceiptList from '../components/receipts/ReceiptList';
 import DeleteReceiptDialog from '../components/receipts/DeleteReceiptDialog';
+import LoadingState from '../components/common/LoadingState';
+import AuthRequired from '../components/common/AuthRequired';
 
 export default function ReceiptsPage() {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -20,8 +22,9 @@ export default function ReceiptsPage() {
   const [searchResults, setSearchResults] = useState([]);
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
-  const [tempReceipts, setTempReceipts] = useState(null);
-  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [receiptToDelete, setReceiptToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -41,33 +44,41 @@ export default function ReceiptsPage() {
     hasPrevPage = false
   } = useReceipts({ limit: 10, page: 1 }, isAuthenticated);
 
+  // Analytics Fetch function
+  const fetchAnalyticsData = useCallback(async () => {
+    setIsAnalyticsLoading(true);
+    setAnalyticsError(null);
+    try {
+      const response = await ReceiptService.getReceiptsAnalytics();
+      if (response.success) {
+        setAnalyticsData(response.data);
+      } else {
+        setAnalyticsError(response.message || 'Failed to load analytics');
+      }
+    } catch (error) {
+      console.error('Error fetching receipt analytics:', error);
+      setAnalyticsError('Network error while loading analytics');
+    } finally {
+      setIsAnalyticsLoading(false);
+    }
+  }, []);
+
   // Auth/Initial Load Effect
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
       refetch();
+      fetchAnalyticsData();
     }
-  }, [isAuthenticated, authLoading, refetch]);
+  }, [isAuthenticated, authLoading, refetch, fetchAnalyticsData]);
 
   // Data Refresh Sync
   useDataRefresh(() => {
     if (isAuthenticated && !authLoading) {
       refetch();
-      setAnalyticsRefreshKey(k => k + 1);
+      fetchAnalyticsData();
     }
-  }, [isAuthenticated, authLoading, refetch]);
+  }, [isAuthenticated, authLoading, refetch, fetchAnalyticsData]);
 
-  // Event Listeners for External Updates
-  useEffect(() => {
-    const handleRefresh = () => {
-      if (isAuthenticated && !authLoading) {
-        setTempReceipts(null);
-        refetch().then(() => setAnalyticsRefreshKey(k => k + 1));
-      }
-    };
-
-    window.addEventListener('receiptUpdated', handleRefresh, true);
-    return () => window.removeEventListener('receiptUpdated', handleRefresh, true);
-  }, [isAuthenticated, authLoading, refetch]);
 
   // Handlers
   const handleSearchResults = (results, message) => {
@@ -84,7 +95,7 @@ export default function ReceiptsPage() {
   const handleReceiptSaved = async () => {
     toast.success('Receipt captured successfully');
     await refetch();
-    setAnalyticsRefreshKey(k => k + 1);
+    fetchAnalyticsData();
   };
 
   const handleReceiptClick = (receipt) => {
@@ -109,9 +120,8 @@ export default function ReceiptsPage() {
     try {
       await ReceiptService.deleteReceipt(receiptToDelete.id);
       toast.success('Receipt deleted successfully');
-      setTempReceipts(prev => (Array.isArray(prev) ? prev.filter(r => r.id !== receiptToDelete.id) : prev));
       await refetch();
-      setAnalyticsRefreshKey(k => k + 1);
+      fetchAnalyticsData();
       setDeleteDialogOpen(false);
     } catch (err) {
       toast.error(err?.message || 'Failed to delete receipt');
@@ -120,8 +130,8 @@ export default function ReceiptsPage() {
     }
   };
 
-  if (authLoading) return <LoadingIndicator message="Loading receipt capture..." />;
-  if (!isAuthenticated) return <AuthRequiredMessage />;
+  if (authLoading) return <LoadingState message="Loading receipt capture..." />;
+  if (!isAuthenticated) return <AuthRequired message="Please log in to access your receipts." />;
 
   return (
     <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-8" contentClassName="space-y-4 w-full">
@@ -130,13 +140,17 @@ export default function ReceiptsPage() {
       <div className="space-y-6">
         <ReceiptSearch onSearchResults={handleSearchResults} />
 
-        <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
+        <ReceiptAnalytics
+          analytics={analyticsData}
+          loading={isAnalyticsLoading}
+          error={analyticsError}
+          onRetry={fetchAnalyticsData}
+        />
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
         <ReceiptList
           receipts={receipts}
-          tempReceipts={tempReceipts}
           isSearchMode={isSearchMode}
           searchResults={searchResults}
           searchMessage={searchMessage}
@@ -178,20 +192,3 @@ const PageHeader = () => (
   </div>
 );
 
-const LoadingIndicator = ({ message }) => (
-  <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-8 pb-15" contentClassName="flex items-center justify-center">
-    <div className="text-center">
-      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-      <p className="text-gray-600">{message}</p>
-    </div>
-  </PageWrapper>
-);
-
-const AuthRequiredMessage = () => (
-  <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12" contentClassName="flex items-center justify-center">
-    <div className="text-center">
-      <h3 className="text-lg font-semibold text-gray-900 mb-2">Authentication Required</h3>
-      <p className="text-gray-600">Please log in to access your receipts.</p>
-    </div>
-  </PageWrapper>
-);

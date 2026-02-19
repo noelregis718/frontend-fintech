@@ -5,10 +5,7 @@ import {
     ArrowUpRight,
     ArrowDownRight,
     ChevronRight,
-    CreditCard,
-    TrendingUp,
-    AlertCircle,
-    CheckCircle2
+    TrendingUp
 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
@@ -16,11 +13,21 @@ import { Button } from "../../ui/button";
 import { formatCurrency } from "./AnalyticsUtils";
 
 // Debt & Credit Utilization Card Component
-export const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) => {
+export const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [], loading = false }) => {
     const size = 280;
     const center = size / 2;
     const radius = 115;
     const strokeWidth = 22;
+
+    if (loading && score === undefined) {
+        return (
+            <div className="flex flex-col items-center h-full relative p-8">
+                <div className="w-[280px] h-[280px] rounded-full border border-slate-200 bg-white shadow-sm flex items-center justify-center animate-pulse">
+                    <div className="text-slate-300 text-xs font-black uppercase">Syncing Health...</div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col items-center h-full relative">
@@ -95,7 +102,18 @@ export const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) =>
     );
 };
 
-export const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor, isGlassy, className }) => {
+export const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor, isGlassy, className, loading = false }) => {
+    if (loading) {
+        return (
+            <div className={`relative p-3 rounded-xl bg-white border border-slate-100 shadow-sm flex items-center justify-between min-h-[85px] animate-pulse ${className || ''}`}>
+                <div className="space-y-2">
+                    <div className="h-3 w-20 bg-slate-100 rounded" />
+                    <div className="h-6 w-24 bg-slate-200 rounded" />
+                </div>
+                <div className="h-10 w-10 bg-slate-100 rounded-full" />
+            </div>
+        );
+    }
     return (
         <div className={`relative p-3 rounded-xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-2xl flex items-center justify-between min-h-[85px] ${className || ''}`}
             style={{
@@ -155,29 +173,8 @@ export const KPITile = ({ title, value, subValue, icon: Icon, color, trend, icon
     );
 };
 
-export const SpendingPaceCard = ({ onViewBreakdown }) => {
-    const [paceData, setPaceData] = React.useState(null);
-    const [loading, setLoading] = React.useState(true);
-
-    React.useEffect(() => {
-        const fetchSpendingPace = async () => {
-            try {
-                // Import AnalyticsService dynamically
-                const { AnalyticsService } = await import('../../../services/api/analyticsService');
-                const response = await AnalyticsService.getSpendingPace();
-                if (response.data?.success) {
-                    setPaceData(response.data.data);
-                }
-            } catch (error) {
-                console.error("Failed to fetch spending pace:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchSpendingPace();
-    }, []);
-
-    if (loading) {
+export const SpendingPaceCard = ({ onViewBreakdown, paceData = null, loading = false }) => {
+    if (loading && !paceData) {
         return (
             <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
                 <div className="flex items-center justify-center h-36">
@@ -259,7 +256,16 @@ export const SpendingPaceCard = ({ onViewBreakdown }) => {
     );
 };
 
-export const SavingsRateCard = ({ rate = 0, benchmark }) => {
+export const SavingsRateCard = ({ rate = 0, benchmark, loading = false }) => {
+    if (loading) {
+        return (
+            <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
+                <div className="flex items-center justify-center h-24">
+                    <div className="animate-pulse text-slate-400 text-xs">Syncing...</div>
+                </div>
+            </Card>
+        );
+    }
     const isNegative = rate < 0;
     const benchmarkText = benchmark
         ? `${benchmark.label} save ${benchmark.min}-${benchmark.max}%`
@@ -369,12 +375,132 @@ export const RefundsSnapshotCard = ({ amount = 0 }) => {
 };
 
 // Debt & Credit Utilization Card Component
-export const DebtCreditUtilizationCard = () => {
-    const cards = [
-        { name: "Travel Card", current: 770, limit: 6800, color: "bg-teal-400", pct: 24, subLimit: 500 },
-        { name: "Amex Card", current: 380, limit: 6000, color: "bg-orange-400", pct: 63, subLimit: 600 },
-        { name: "Bank Card", current: 470, limit: 6000, color: "bg-rose-400", pct: 78, subLimit: 600 },
-    ];
+export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts = [], loading = false }) => {
+    const colors = ["bg-teal-400", "bg-orange-400", "bg-rose-400", "bg-blue-400", "bg-purple-400", "bg-indigo-400"];
+
+    const mappedCards = React.useMemo(() => {
+        console.log('🚀 DebtCreditUtilizationCard - Incoming Liabilities:', liabilities);
+        if (!liabilities) return [];
+
+        const all = [
+            ...(liabilities.credit || []).map(l => {
+                const matchedAccount = accounts.find(a => a.account_id === l.account_id);
+                const accountName = matchedAccount?.name || matchedAccount?.official_name || l.name || "Credit Card";
+                return {
+                    name: accountName,
+                    current: l.balances?.current || 0,
+                    limit: l.balances?.limit || (l.balances?.available ? (l.balances.current + l.balances.available) : 0),
+                    paid: l.last_payment_amount || 0,
+                    lastPaymentDate: l.last_payment_date || null,
+                    leftToPay: l.last_statement_balance || 0,
+                    minPayment: l.minimum_payment_amount || 0,
+                    nextDueDate: l.next_payment_due_date || null,
+                    isOverdue: l.is_overdue || false,
+                    apr: l.aprs?.find(a => a.apr_type === 'purchase_apr')?.apr_percentage || l.aprs?.[0]?.apr_percentage || 0,
+                    type: 'credit'
+                };
+            }),
+            ...(liabilities.mortgage || []).map(l => {
+                const matchedAccount = accounts.find(a => a.account_id === l.account_id);
+                const accountName = matchedAccount?.name || matchedAccount?.official_name || l.name || "Mortgage";
+                return {
+                    name: accountName,
+                    current: l.balances?.current || 0,
+                    limit: (l.balances?.current || 0) + (l.next_payment_due_date ? 1000 : 0),
+                    paid: l.last_payment_amount || 0,
+                    lastPaymentDate: l.last_payment_date || null,
+                    leftToPay: l.next_payment_amount || 0,
+                    minPayment: l.minimum_payment_amount || 0,
+                    nextDueDate: l.next_payment_due_date || null,
+                    isOverdue: l.is_overdue || false,
+                    apr: l.interest_rate?.percentage || l.interest_rate_percentage || 0,
+                    type: 'mortgage'
+                };
+            }),
+            ...(liabilities.student || []).map(l => {
+                const matchedAccount = accounts.find(a => a.account_id === l.account_id);
+                const accountName = matchedAccount?.name || matchedAccount?.official_name || l.name || "Student Loan";
+                return {
+                    name: accountName,
+                    current: l.balances?.current || 0,
+                    limit: (l.balances?.current || 0) + 1,
+                    paid: l.last_payment_amount || 0,
+                    lastPaymentDate: l.last_payment_date || null,
+                    leftToPay: l.minimum_payment_amount || 0,
+                    minPayment: l.minimum_payment_amount || 0,
+                    nextDueDate: l.next_payment_due_date || null,
+                    isOverdue: l.is_overdue || false,
+                    apr: l.interest_rate_percentage || 0,
+                    type: 'student'
+                };
+            })
+        ].filter(card => {
+            // More permissive filter: show if it has a name and exists, even if values are 0
+            // But valid accounts usually have some balance or limit.
+            // Let's allow 0 limit if current balance is present, or if it's just a valid account object.
+            return true;
+        });
+
+        console.log('🚀 DebtCreditUtilizationCard - Mapped Cards:', all);
+        return all.map((card, i) => {
+            const pct = Math.min(100, Math.round((card.current / (card.limit || 1)) * 100));
+            const status = pct < 30 ? 'Low' : pct < 60 ? 'Moderate' : 'High';
+            const statusColor = pct < 30 ? 'text-emerald-600' : pct < 60 ? 'text-amber-600' : 'text-rose-600';
+
+            return {
+                ...card,
+                color: colors[i % colors.length],
+                pct,
+                status,
+                statusColor
+            };
+        });
+    }, [liabilities, accounts]);
+
+    const cards = mappedCards.length > 0 ? mappedCards : [];
+
+    const avgEmpiricalApr = React.useMemo(() => {
+        if (cards.length === 0) return 0;
+        const totalBalance = cards.reduce((sum, c) => sum + c.current, 0);
+        if (totalBalance === 0) return cards.reduce((sum, c) => sum + (c.apr || 0), 0) / cards.length;
+
+        const weightedSum = cards.reduce((sum, c) => sum + (c.current * (c.apr || 0)), 0);
+        return weightedSum / totalBalance;
+    }, [cards]);
+
+    const avgApr = avgEmpiricalApr || 0;
+    const avgUtilization = creditHealth?.averageUtilization ?? creditHealth?.avg_utilization ?? 0;
+    const healthStatus = avgUtilization < 30 ? "Excellent" : avgUtilization < 60 ? "Healthy" : "High";
+    const healthColor = avgUtilization < 60 ? "text-emerald-600" : "text-amber-600";
+
+    if (loading) {
+        return (
+            <div className="relative rounded-2xl h-[500px] w-full bg-white border border-slate-200 shadow-xl overflow-hidden p-6 space-y-6">
+                <div className="h-6 w-48 bg-slate-100 rounded animate-pulse" />
+                <div className="space-y-6">
+                    {[1, 2, 3].map(i => (
+                        <div key={i} className="space-y-2">
+                            <div className="flex justify-between">
+                                <div className="h-4 w-32 bg-slate-50 rounded animate-pulse" />
+                                <div className="h-4 w-24 bg-slate-50 rounded animate-pulse" />
+                            </div>
+                            <div className="h-2.5 w-full bg-slate-50 rounded-full animate-pulse" />
+                        </div>
+                    ))}
+                </div>
+                <div className="mt-8 h-40 w-full bg-slate-50 rounded-2xl animate-pulse" />
+            </div>
+        );
+    }
+
+    if (cards.length === 0) {
+        return (
+            <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl p-8 flex flex-col items-center justify-center text-center">
+                <h3 className="text-lg font-bold text-slate-900">No active liabilities found</h3>
+                <p className="text-sm text-slate-500 max-w-[200px]">Connect your credit accounts to track utilization and interest.</p>
+            </div>
+        );
+    }
 
     return (
         <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
@@ -388,60 +514,94 @@ export const DebtCreditUtilizationCard = () => {
                             <div key={i} className="space-y-2">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2">
-                                        <div className={`w-2.5 h-2.5 rounded-full ${card.color} shadow-sm`} />
-                                        <span className="text-[12px] font-black text-slate-900 tracking-tight">{card.name}</span>
+                                        <span className="text-sm font-black text-slate-900 tracking-tight">{card.name}</span>
                                     </div>
                                     <div className="text-[11px] font-bold text-slate-500 uppercase">
-                                        <span className="text-slate-900 font-black">${card.current}</span> / ${card.limit.toLocaleString()}
+                                        {(card.limit > 0 || card.current > 0) ? (
+                                            <>
+                                                <span className="text-slate-900 font-black">${card.current.toLocaleString()}</span>
+                                                {card.limit > 0 && ` / $${card.limit.toLocaleString()}`}
+                                            </>
+                                        ) : (
+                                            <span className="text-slate-400 italic"></span>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="relative h-2.5 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200 shadow-inner">
                                     <div className={`h-full ${card.color} transition-all duration-1000 shadow-sm`} style={{ width: `${card.pct}%` }} />
                                 </div>
-                                <div className="flex items-center justify-between text-[10px] font-black text-slate-900 uppercase tracking-tighter">
-                                    <div className="flex items-center gap-1">
-                                        <span>{card.pct}% utilization</span>
+                                <div className="flex items-center justify-between text-[11px] font-black text-slate-900 uppercase tracking-tighter mt-1.5 flex-wrap gap-y-1">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-emerald-600">
+                                                Paid: ${card.paid.toLocaleString()}
+                                                {card.lastPaymentDate && (
+                                                    <span className="text-emerald-600/70 font-bold ml-1">
+                                                        ({new Date(card.lastPaymentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className="text-slate-300">|</span>
+                                            <span className="text-slate-500 font-bold">Min: ${card.minPayment.toLocaleString()}</span>
+                                        </div>
+                                        <div className="hidden sm:inline text-slate-300 mx-0.5">|</div>
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-rose-600">Left: ${card.leftToPay.toLocaleString()}</span>
+                                        </div>
                                     </div>
-                                    <span className="text-slate-500 font-bold">Limit: ${card.subLimit}</span>
+                                    <div className="flex items-center gap-2 w-full sm:w-auto mt-1 sm:mt-0 justify-between sm:justify-end">
+                                        <div className="flex items-center gap-2">
+                                            {card.isOverdue && (
+                                                <span className="bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded text-[9px] font-black tracking-wide border border-rose-200">
+                                                    OVERDUE
+                                                </span>
+                                            )}
+                                            {card.nextDueDate && (
+                                                <span className={`${card.isOverdue ? 'text-rose-600 font-black' : 'text-slate-500 font-bold'}`}>
+                                                    Due: {new Date(card.nextDueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            {card.nextDueDate && <span className="text-slate-300">|</span>}
+                                            <span>{card.pct}% utilization <span className={card.statusColor}>({card.status})</span></span>
+                                            {card.apr > 0 && (
+                                                <>
+                                                    <span className="text-slate-300">|</span>
+                                                    <span className="text-slate-600 font-bold">{card.apr}% APR</span>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         ))}
                     </div>
 
                     <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-xl border border-slate-200 hover:shadow-2xl transition-all duration-300">
-                        <div className="bg-amber-50 rounded-xl p-3 border border-amber-200 mb-6 flex items-center gap-3">
-                            <AlertCircle className="w-5 h-5 text-amber-500 shrink-0" />
-                            <p className="text-[11px] font-bold text-slate-700 leading-tight">
-                                Attention: <span className="text-amber-800 font-black">Pay $400</span> by EOM to reduce high interest risk.
-                            </p>
-                        </div>
+                        {/* Recommendation removed */}
 
                         <div className="grid grid-cols-2 gap-4 mb-6 pt-1 leading-none">
                             <div className="space-y-1.5">
-                                <div className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Avg. Utilization</div>
+                                <div className="text-[11px] font-black text-slate-400 uppercase tracking-tighter">Avg. Utilization</div>
                                 <div className="flex items-baseline gap-1">
-                                    <span className="text-lg font-black text-slate-900">55%</span>
-                                    <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-0.5"><CheckCircle2 className="w-2.5 h-2.5" /> Healthy</span>
+                                    <span className="text-xl font-black text-slate-900">{avgUtilization}%</span>
+                                    <span className={`text-[11px] font-bold ${healthColor} flex items-center gap-0.5`}>{healthStatus}</span>
                                 </div>
                             </div>
                             <div className="space-y-1.5 text-right">
-                                <div className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Est. Interest</div>
+                                <div className="text-[11px] font-black text-slate-400 uppercase tracking-tighter">Avg. APR</div>
                                 <div className="flex items-baseline justify-end gap-1">
-                                    <span className="text-lg font-black text-slate-900">$280</span>
-                                    <span className="text-[10px] font-bold text-slate-400">/mo</span>
+                                    <span className="text-xl font-black text-slate-900">{avgApr.toFixed(2)}%</span>
                                 </div>
                             </div>
                         </div>
-
-                        <div className="flex items-center justify-between px-1 pt-4 border-t border-slate-200/60">
-                            {['Low', 'Moderate', 'High'].map((tag) => (
-                                <span key={tag} className="text-[10px] font-black text-slate-500 uppercase tracking-tighter">{tag}</span>
-                            ))}
-                        </div>
                     </div>
+
+
                 </CardContent>
             </Card>
-        </div>
+        </div >
     );
 };
 

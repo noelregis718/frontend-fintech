@@ -203,6 +203,22 @@ export default function Dashboard() {
     staleTime: 60000, // 1 minute
   });
 
+  // Fetch financial health score
+  const { data: healthScoreData = null } = useQuery({
+    queryKey: ['financial-health', user?.id],
+    queryFn: async () => {
+      try {
+        const response = await AnalyticsService.getHealthScore();
+        return response?.data?.data || null;
+      } catch (err) {
+        console.warn('⚠️ Dashboard: Failed to fetch health score:', err);
+        return null;
+      }
+    },
+    enabled: !!isAuthenticated && !authLoading,
+    staleTime: 300000, // 5 minutes
+  });
+
   // Calculate bill notifications
   const billNotifications = useMemo(() => {
     // Log the raw data to debug
@@ -705,10 +721,10 @@ export default function Dashboard() {
               />
               <div className="flex flex-col hidden sm:flex">
                 <span className="text-xs font-bold text-gray-900 leading-tight">
-                  {user?.fullName || user?.full_name || 'User Name'}
+                  {user?.fullName || user?.full_name || ''}
                 </span>
                 <span className="text-[9px] text-gray-400 font-medium">
-                  {user?.email || 'user@example.com'}
+                  {user?.email || ''}
                 </span>
               </div>
             </div>
@@ -734,6 +750,7 @@ export default function Dashboard() {
             plaidAccounts={plaidAccounts || []}
             user={user}
             onIncomeClick={handleOpenIncomeModal}
+            healthScoreData={healthScoreData}
           />
 
           {/* Main Content Grid: Graph + Summary */}

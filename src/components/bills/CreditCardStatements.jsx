@@ -1,5 +1,4 @@
 import React from 'react';
-import { CreditCard, ExternalLink, TrendingDown, TrendingUp, AlertTriangle, Calendar } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Badge } from '../ui/badge';
@@ -41,8 +40,7 @@ export default function CreditCardStatements({ liabilityBills, onViewTransaction
     <Card className="border border-gray-200 shadow-sm">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg font-semibold flex items-center gap-2">
-            <CreditCard className="h-5 w-5 text-purple-600" />
+          <CardTitle className="text-lg font-semibold">
             Credit Card Statements
           </CardTitle>
           <Button
@@ -52,7 +50,6 @@ export default function CreditCardStatements({ liabilityBills, onViewTransaction
             onClick={onViewTransactions}
           >
             View All CC Transactions
-            <ExternalLink className="h-3.5 w-3.5" />
           </Button>
         </div>
       </CardHeader>
@@ -79,16 +76,13 @@ export default function CreditCardStatements({ liabilityBills, onViewTransaction
               {/* Overdue badge */}
               {isOverdue && (
                 <Badge variant="destructive" className="absolute top-3 right-3 text-xs">
-                  <AlertTriangle className="h-3 w-3 mr-1" /> Overdue
+                  Overdue
                 </Badge>
               )}
 
               <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                 {/* Card icon + name */}
                 <div className="flex items-center gap-3 min-w-[180px]">
-                  <div className="rounded-lg bg-purple-100 p-2.5">
-                    <CreditCard className="h-5 w-5 text-purple-700" />
-                  </div>
                   <div>
                     <p className="font-semibold text-gray-900 text-sm">{bill.name}</p>
                     <p className="text-xs text-gray-500">{bill.vendor}</p>
@@ -125,7 +119,6 @@ export default function CreditCardStatements({ liabilityBills, onViewTransaction
                   <div className="space-y-0.5">
                     <p className="text-[11px] uppercase tracking-wider text-gray-400 font-medium">Due Date</p>
                     <div className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-gray-400" />
                       <p className="text-sm font-semibold text-gray-800">
                         {dueDate ? format(new Date(dueDate), 'MMM d, yyyy') : '—'}
                       </p>
@@ -137,7 +130,6 @@ export default function CreditCardStatements({ liabilityBills, onViewTransaction
               {/* Last payment info */}
               {lastPaymentAmount > 0 && (
                 <div className="mt-3 pt-3 border-t border-gray-100 flex items-center gap-2 text-xs text-gray-500">
-                  <TrendingDown className="h-3.5 w-3.5 text-emerald-500" />
                   Last payment: ${lastPaymentAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   {lastPaymentDate && ` on ${format(new Date(lastPaymentDate), 'MMM d, yyyy')}`}
                 </div>

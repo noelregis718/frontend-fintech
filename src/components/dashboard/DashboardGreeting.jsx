@@ -20,7 +20,7 @@ export default function DashboardGreeting({
     if (firstName) return firstName;
     if (fullName) return fullName.split(' ')[0];
     if (user?.email) return user.email.split('@')[0];
-    return 'User';
+    return '';
   };
 
   return (

@@ -45,7 +45,19 @@ import { isCreditTransaction } from "../../../utils/transactionClassification";
 import { formatCurrency, getSimpleCategory } from "./AnalyticsUtils";
 
 // Category Pie Chart Component
-export const CategoryPieChart = ({ data, onShowTrends }) => {
+export const CategoryPieChart = ({ data, onShowTrends, loading = false }) => {
+    if (loading) {
+        return (
+            <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl bg-white flex flex-col p-6 animate-pulse">
+                <div className="h-6 w-32 bg-slate-100 rounded mb-6" />
+                <div className="flex-1 flex items-center justify-center">
+                    <div className="w-32 h-32 rounded-full border-8 border-slate-50 flex items-center justify-center">
+                        <div className="w-16 h-16 rounded-full bg-slate-50" />
+                    </div>
+                </div>
+            </div>
+        );
+    }
     if (!data || data.length === 0) {
         return (
             <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl bg-white flex items-center justify-center">
@@ -309,9 +321,9 @@ export const TimeTrendLineChart = ({ transactions, isModal = false }) => {
     );
 };
 
-export const SpendingVelocityChart = ({ transactions }) => {
+export const SpendingVelocityChart = ({ transactions, loading = false }) => {
     const velocityData = useMemo(() => {
-        if (!transactions || transactions.length === 0) return Array.from({ length: 30 }, (_, i) => ({ date: `4/${i + 1}`, amount: 40 + Math.random() * 60, baseline: 80 + i * 1.5, merchants: [] }));
+        if (!transactions || transactions.length === 0) return [];
         const expensesByDate = new Map();
         transactions.forEach(tx => {
             if (isCreditTransaction(tx)) return;
@@ -400,7 +412,7 @@ export const SpendingVelocityChart = ({ transactions }) => {
                     <Chart config={{ baseline: { label: "Baseline", color: "#64748b" } }} className="h-full w-full">
                         <AreaChart data={velocityData} margin={{ top: 5, right: 8, left: 5, bottom: 0 }}>
                             <XAxis dataKey="date" hide /><YAxis domain={[0, sharedMax]} hide /><ChartTooltip content={<VelocityTooltip />} cursor={{ strokeDasharray: '3 3' }} allowEscapeViewBox={{ x: true, y: true }} />
-                            <Area type="monotone" dataKey="baseline" stroke="#64748b" strokeWidth={2} strokeDasharray="4 4" fill="transparent" animationDuration={2500} dot={(props) => props.payload.date === "Today" ? <circle cx={props.cx} cy={props.cy} r={3} fill="white" stroke="#64748b" strokeWidth={1.5} /> : null} />
+                            <Area type="monotone" dataKey="baseline" stroke="#64748b" strokeWidth={2} strokeDasharray="4 4" fill="transparent" animationDuration={2500} dot={(props) => props.payload.date === "Today" ? <circle key="baseline-today-dot" cx={props.cx} cy={props.cy} r={3} fill="white" stroke="#64748b" strokeWidth={1.5} /> : null} />
                         </AreaChart>
                     </Chart>
                 </div>
@@ -409,9 +421,9 @@ export const SpendingVelocityChart = ({ transactions }) => {
     );
 };
 
-export const FixedVsDiscretionaryChart = ({ transactions }) => {
+export const FixedVsDiscretionaryChart = ({ transactions, loading = false }) => {
     const splitData = useMemo(() => {
-        if (!transactions || transactions.length === 0) return Array.from({ length: 30 }, (_, i) => ({ date: `4/${i + 1}`, fixed: 70 + Math.random() * 10, discretionary: 30 + i * 2 + Math.random() * 20, fixedMerchants: [], discMerchants: [] }));
+        if (!transactions || transactions.length === 0) return [];
         const isFixed = (tx) => {
             const cat = (tx.category || tx.merchant_category || "").toLowerCase();
             const name = (tx.merchant_name || tx.name || tx.description || "").toLowerCase();
@@ -472,7 +484,7 @@ export const FixedVsDiscretionaryChart = ({ transactions }) => {
                             <YAxis domain={[0, 'auto']} axisLine={true} tickLine={false} stroke="#94a3b8" tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }} tickFormatter={(val) => `$${Math.round(val)}`} tickMargin={8} width={45} />
                             <ChartTooltip content={<SplitTooltip />} position={{ y: -130 }} />
                             <Area type="monotone" dataKey="fixed" stackId="1" stroke="#3b82f6" strokeWidth={1.5} fill="url(#fixedGradientFull)" animationDuration={1500} />
-                            <Area type="monotone" dataKey="discretionary" stackId="1" stroke="#f59e0b" strokeWidth={2} fill="url(#discGradientFull)" animationDuration={2000} dot={(props) => props.payload.date === "Today" ? <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#f59e0b" strokeWidth={2} /> : null} />
+                            <Area type="monotone" dataKey="discretionary" stackId="1" stroke="#f59e0b" strokeWidth={2} fill="url(#discGradientFull)" animationDuration={2000} dot={(props) => props.payload.date === "Today" ? <circle key="discretionary-today-dot" cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#f59e0b" strokeWidth={2} /> : null} />
                         </AreaChart>
                     </Chart>
                 </div>
@@ -624,18 +636,25 @@ export const CashFlowForecastCard = ({ transactions, apiForecast, realBalance, t
             name: tx.merchantName || tx.title || "Transaction"
         }));
 
-        for (let i = 1; i <= 30; i++) {
+        for (let i = 1; i <= Math.min(30, rawEvents.length || 30); i++) {
             const targetDate = new Date(now.getTime() + i * 86400000);
-            const dayEvents = futureEvents.filter(e => e.date.toDateString() === targetDate.toDateString());
-            let pIn = 0, pOut = 0;
-            dayEvents.forEach(e => {
-                if (e.isCredit) pIn += e.amount; else pOut += e.amount;
-            });
-            pOut += (histOutTotal / 30) * 0.1;
-            projBal += (pIn - pOut);
+            const dateStr = format(targetDate, "M/d");
+
+            // Link to backend data if available, otherwise interpolate
+            let dayData = Array.isArray(rawEvents) ? rawEvents.find(e => {
+                const eDate = new Date(e.date || e.createdAt);
+                return eDate.toDateString() === targetDate.toDateString();
+            }) : null;
+
+            projBal = dayData ? (dayData.balance || projBal) : projBal;
+
             items.push({
-                date: i === 7 ? "+7d" : i === 14 ? "+14d" : i === 21 ? "+21d" : i === 30 ? "+30d" : `d${i}`,
-                value: Math.max(0, projBal), in: pIn, out: pOut, isForecast: true, danger: (realBalance || 2500) * 0.2
+                date: i === 7 ? "+7d" : i === 14 ? "+14d" : i === 21 ? "+21d" : i === 30 ? "+30d" : dateStr,
+                value: Math.max(0, projBal),
+                in: dayData?.inflow || 0,
+                out: dayData?.outflow || 0,
+                isForecast: true,
+                danger: (realBalance || 2500) * 0.2
             });
         }
         return {

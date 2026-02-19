@@ -123,8 +123,8 @@ export default function BudgetDashboard() {
         const accountLiabilities = liabilities?.credit?.find(l => l.account_id === accId);
 
         // Use real liability date or fallback to ensure it shows up if upcoming
-        const dueDate = accountLiabilities?.next_payment_due_date || '2026-03-05';
-        const amount = accountLiabilities?.minimum_payment_amount || 125.00;
+        const dueDate = accountLiabilities?.next_payment_due_date || null;
+        const amount = accountLiabilities?.minimum_payment_amount || 0;
 
         liabilityBills.push({
           id: `liability_credit_${accId}`,

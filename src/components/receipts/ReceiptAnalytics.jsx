@@ -1,37 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Button } from '../ui/button';
 import { Loader2 } from 'lucide-react';
 import { ReceiptService } from '../../services/api/receiptService';
 
-const ReceiptAnalytics = ({ refreshKey = 0 }) => {
-    const [analytics, setAnalytics] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(null);
-
-    const fetchAnalytics = useCallback(async () => {
-        setLoading(true);
-        setError(null);
-        try {
-            const result = await ReceiptService.getReceiptsAnalytics();
-            if (result.success && result.data) {
-                setAnalytics(result.data);
-            } else {
-                setError(result.message || 'Failed to load analytics');
-            }
-        } catch (err) {
-            console.error('Analytics error:', err);
-            setError('Failed to load analytics');
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        fetchAnalytics();
-    }, [fetchAnalytics, refreshKey]);
-
+const ReceiptAnalytics = ({ analytics = null, loading = false, error = null, onRetry }) => {
     if (loading) {
         return (
             <div className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6">
@@ -75,7 +49,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
                     <CardContent className="p-0">
                         <div className="text-center py-8">
                             <p className="text-red-500 font-bold mb-4">{error}</p>
-                            <Button onClick={fetchAnalytics} className="bg-slate-900 text-white hover:bg-slate-800 rounded-md px-6">
+                            <Button onClick={onRetry} className="bg-slate-900 text-white hover:bg-slate-800 rounded-md px-6">
                                 Retry Connection
                             </Button>
                         </div>

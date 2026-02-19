@@ -166,7 +166,7 @@ const ChatMessage = ({
                     </div>
                 )}
             </div>
-        </motion.div>
+        </motion.div >
     );
 };
 

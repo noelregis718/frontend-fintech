@@ -194,7 +194,7 @@ export default function Goals() {
         )
       }
 
-      <ProgressHistoryModal isOpen={showHistoryModal} onClose={() => setShowHistoryModal(false)} goals={goalList} />
+      <ProgressHistoryModal isOpen={showHistoryModal} onClose={() => setShowHistoryModal(false)} goals={goalList} analyticsData={analyticsData} />
       <AISuggestionsWidget
         ref={aiWidgetRef}
         onGoalCreated={() => { refetch(); fetchAnalytics(); }}

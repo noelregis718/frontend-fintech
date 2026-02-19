@@ -20,7 +20,6 @@ import BillsList from "../components/bills/BillsList";
 import AddBillModal from "../components/bills/AddBillModal";
 import EditBillModal from "../components/bills/EditBillModal";
 import BillDetailsModal from "../components/bills/BillDetailsModal";
-import AiDetectionModal from "../components/bills/AiDetectionModal";
 import AutopayModal from "../components/bills/AutopayModal";
 import DeleteConfirmationModal from "../components/bills/modals/DeleteConfirmationModal";
 import CreditCardStatements from "../components/bills/CreditCardStatements";
@@ -99,7 +98,6 @@ function Bills() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [showEditForm, setShowEditForm] = useState(false);
   const [showBillDetailsModal, setShowBillDetailsModal] = useState(false);
-  const [showAiDetectionModal, setShowAiDetectionModal] = useState(false);
   const [showAutopayModal, setShowAutopayModal] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false); // For local deletion confirmation if needed
 
@@ -517,11 +515,8 @@ function Bills() {
       <div className="space-y-6 pb-8">
         <BillsHeader
           isScanning={aiScanLoading}
-          filterStatus={filterStatus}
-          setFilterStatus={setFilterStatus}
           onScanClick={handleRunAiDetection}
           onAddClick={() => setShowAddForm(true)}
-          onAutopayClick={() => setShowAutopayModal(true)}
         />
 
         <BillsMetrics
@@ -536,7 +531,7 @@ function Bills() {
 
         <CreditCardStatements
           liabilityBills={liabilityBills}
-          onViewTransactions={() => navigate('/transactions?accountType=credit')}
+          onViewTransactions={() => navigate('/card-details')}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -560,9 +555,6 @@ function Bills() {
             <BillsList
               upcomingLoading={upcomingLoading}
               upcomingBills={upcomingBills}
-              // upcomingDays={upcomingDays} // REMOVED
-              filterStatus={filterStatus}
-              searchTerm={searchTerm} // BillsList doesn't usually take searchTerm, check component
               getEffectiveStatus={(b) => b.status}
               onBillClick={openBillDetails}
               handleGetBillDetails={openBillDetails}
@@ -647,15 +639,6 @@ function Bills() {
         // combine sets if needed, or pass the one from hook if stripe
         processingBills={new Set([...processingBills, ...(processingSimplePayment ? [processingSimplePayment] : [])])}
         processingPayment={processingSimplePayment}
-      />
-
-      <AiDetectionModal
-        isOpen={showAiDetectionModal}
-        onClose={() => setShowAiDetectionModal(false)}
-        results={aiDetectionResults}
-        params={aiDetectionParams}
-        onScanAgain={handleRunAiDetection}
-        loading={aiScanLoading}
       />
 
       <AutopayModal

@@ -8,9 +8,6 @@ const BillsHeader = ({
     isScanning,
     onScanClick,
     onAddClick,
-    onAutopayClick,
-    filterStatus,
-    setFilterStatus
 }) => {
     return (
         <div className="space-y-4">

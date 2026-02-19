@@ -9,9 +9,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 const BillsList = ({
     upcomingLoading,
     upcomingBills = [],
-    upcomingDays,
-    filterStatus,
-    searchTerm,
     getEffectiveStatus,
     onBillClick,
     handleGetBillDetails,

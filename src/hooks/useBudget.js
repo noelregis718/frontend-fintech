@@ -36,21 +36,7 @@ export const useBudget = (options = {}) => {
             if (result.success) {
                 setBudget(result.data);
                 
-                // Check for locally saved demo categories first
-                const savedCategories = localStorage.getItem(`budget_categories_${userId}`);
-                if (savedCategories) {
-                    try {
-                        const parsed = JSON.parse(savedCategories);
-                        if (Array.isArray(parsed) && parsed.length > 0) {
-                            console.log('📦 useBudget.fetchBudget - Using locally cached categories');
-                            setCategories(parsed);
-                        } else if (result.data.categories) {
-                             setCategories(result.data.categories);
-                        }
-                    } catch (e) {
-                        if (result.data.categories) setCategories(result.data.categories);
-                    }
-                } else if (result.data.categories) {
+                if (result.data.categories) {
                     setCategories(result.data.categories);
                 }
             } else {
@@ -77,10 +63,7 @@ export const useBudget = (options = {}) => {
 
         // OPTIMISTIC UPDATE: Update state immediately to reflect changes in UI
         if (budgetData.categories && Array.isArray(budgetData.categories)) {
-            console.log('⚡ useBudget.saveBudget - Optimistically updating categories');
             setCategories(budgetData.categories);
-            // PERSIST LOCALLY
-            localStorage.setItem(`budget_categories_${userId}`, JSON.stringify(budgetData.categories));
         }
         if (budgetData.amount) {
             setBudget(prev => ({ ...prev, amount: budgetData.amount }));
@@ -91,12 +74,8 @@ export const useBudget = (options = {}) => {
 
             if (result.success) {
                 setBudget(result.data);
-                // Keep the categories we just set and saved locally
-                if (result.data.categories && Array.isArray(result.data.categories) && result.data.categories.length > 0) {
-                     // Only update if backend actually returned categories, otherwise trust our local version
-                    setCategories(result.data.categories);
-                    localStorage.setItem(`budget_categories_${userId}`, JSON.stringify(result.data.categories));
-                }
+                // Keep the categories we just set
+                setCategories(result.data.categories);
                 return { success: true, data: result.data };
             } else {
                 // Keep optimistic data even on error for demo purposes

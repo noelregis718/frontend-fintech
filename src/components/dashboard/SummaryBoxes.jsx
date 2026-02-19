@@ -23,7 +23,8 @@ export default function SummaryBoxes({
   onTimePeriodChange,
   plaidAccounts = [],
   user,
-  onIncomeClick
+  onIncomeClick,
+  healthScoreData = null
 }) {
   const [showCardDetails, setShowCardDetails] = useState(false);
   const [currentCardIndex, setCurrentCardIndex] = useState(0);
@@ -111,14 +112,12 @@ export default function SummaryBoxes({
   const cardBalance = currentCard.balances?.current || currentCard.balance || plaidTotalBalance;
 
   // Format card number grouping
-  const formattedMask = showCardDetails
-    ? `4532 1290 4452 ${cardMask}` // Mock prefix + real mask
-    : `**** **** **** ${cardMask}`;
+  const formattedMask = `**** **** **** ${cardMask}`;
 
   // Use owner name from card if available (Plaid data), otherwise user name
   const cardHolderName = (currentCard.owners && currentCard.owners.length > 0 && currentCard.owners[0].names && currentCard.owners[0].names.length > 0)
     ? currentCard.owners[0].names[0]
-    : (user?.fullName || user?.full_name || 'John Doe');
+    : (user?.fullName || user?.full_name || '');
 
 
   // Calculate totals based on time period
@@ -307,13 +306,13 @@ export default function SummaryBoxes({
       incomeChange,
       expenseChange,
       savingsChange,
-      financeScore,
-      qualityLabel,
-      statusMessage,
+      financeScore: healthScoreData?.score ?? financeScore,
+      qualityLabel: healthScoreData?.level ?? qualityLabel,
+      statusMessage: healthScoreData?.message ?? statusMessage,
       balanceChange,
       balanceChangeLabel
     };
-  }, [transactions, plaidTotalBalance, plaidDerivedData, timePeriod, plaidAccounts]);
+  }, [transactions, plaidTotalBalance, plaidDerivedData, timePeriod, plaidAccounts, healthScoreData]);
 
   const formatCurrency = (amount) => {
     return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -544,7 +543,7 @@ export default function SummaryBoxes({
                 <div className="flex flex-col items-end">
                   <span className="text-[8px] opacity-60 mb-0.5 font-bold uppercase tracking-wider">Expires</span>
                   <span className="text-[13px] font-bold font-mono leading-none">
-                    {showCardDetails ? "12/28" : "**/**"}
+                    <span>{showCardDetails ? "N/A" : "**/**"}</span>
                   </span>
                 </div>
               </div>

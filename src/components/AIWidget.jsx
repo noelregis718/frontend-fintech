@@ -58,10 +58,18 @@ export default function AIWidget() {
             }
         } catch (error) {
             console.error('Failed to load conversation:', error);
+            // If conversation not found (404), clear the invalid ID to start fresh
+            if (error.response && error.response.status === 404) {
+                console.log('Conversation not found, resetting...');
+                setConversationId(null);
+                setMessages([]);
+                localStorage.removeItem('ankfin_widget_conversation_id');
+            }
         }
     }, []);
 
     // Load conversation ID from localStorage only once on mount
+    /*
     useEffect(() => {
         const savedConversationId = localStorage.getItem('ankfin_widget_conversation_id');
         if (savedConversationId && !conversationLoaded) {
@@ -70,6 +78,7 @@ export default function AIWidget() {
             setConversationLoaded(true);
         }
     }, [loadConversationMessages, conversationLoaded]);
+    */
 
     // Auto-scroll to bottom when messages change
     useEffect(() => {

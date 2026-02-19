@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { X } from 'lucide-react';
 
 const StatCard = ({ label, value, subtext }) => {
     return (
@@ -14,7 +15,7 @@ const StatCard = ({ label, value, subtext }) => {
     );
 };
 
-const CreditHealthDetailView = ({ data }) => {
+const CreditHealthDetailView = ({ data, onClose }) => {
     if (!data) {
         return (
             <div className="w-full max-w-md bg-white rounded-2xl p-10 flex flex-col items-center justify-center text-center border border-gray-100 shadow-xl">
@@ -48,9 +49,19 @@ const CreditHealthDetailView = ({ data }) => {
                         </div>
                     </div>
                     <div className="flex flex-col items-end gap-1">
-                        <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-black text-gray-400 capitalize">Lsi</span>
-                            <span className="text-sm font-black text-gray-800">{lsi.lsi.toFixed(1)}</span>
+                        <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-2">
+                                <span className="text-[10px] font-black text-gray-400 capitalize">Lsi</span>
+                                <span className="text-sm font-black text-gray-800">{lsi.lsi.toFixed(1)}</span>
+                            </div>
+                            {onClose && (
+                                <button
+                                    onClick={onClose}
+                                    className="p-1.5 -mr-2 -mt-2 hover:bg-gray-100 rounded-full transition-colors text-gray-400 hover:text-gray-600"
+                                >
+                                    <X size={16} strokeWidth={3} />
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>

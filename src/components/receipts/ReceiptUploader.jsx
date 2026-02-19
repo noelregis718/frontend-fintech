@@ -202,7 +202,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                 await ReceiptService.updateReceipt(extractedData.receiptId, dataToSave);
                 toast.success('Receipt updated successfully');
                 resetSelection();
-                setTimeout(() => window.location.reload(), 500);
+                onUploadSuccess();
             } else if (selectedFile) {
                 const response = await ReceiptService.uploadReceipt(selectedFile, { ...dataToSave, mimeType: selectedFile.type });
                 if (response?.data) {

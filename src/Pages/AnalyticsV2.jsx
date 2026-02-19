@@ -1,21 +1,18 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
-import { useGoals } from "../hooks/useGoals";
+// import { useGoals } from "../hooks/useGoals";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import PageWrapper from "../components/layout/PageWrapper";
 import { AnalyticsService } from "../services/api/analyticsService";
 import { motion } from "framer-motion";
 import {
-  Zap,
   AlertCircle,
   Loader2,
-  Activity,
-  List,
 } from "lucide-react";
 import { NotificationService, InsightsService } from "../services/api";
 import NotificationsPanel from "../components/dashboard/NotificationsPanel";
@@ -55,80 +52,6 @@ import {
 } from "../components/analytics/V2/AnalyticsLists";
 
 
-// --- Financial Health Score Components ---
-
-// Extracted KPIs and Score Cards to AnalyticsKPIs.jsx
-
-
-// Utilities extracted to AnalyticsUtils.js
-
-
-// --- New Spending Breakdown Modal Component ---
-// Extracted SpendingBreakdownDialog to AnalyticsModals.jsx
-
-
-// Category Pie Chart Component
-// Extracted CategoryPieChart to AnalyticsCharts.jsx
-
-
-// Simple high-level category classifier for merchants/transactions
-// getSimpleCategory extracted to AnalyticsUtils.js
-
-
-// Category â†’ Company/Place Spending Treemap Heatmap (TradingView-style)
-// Extracted CategoryHeatmapTreemap to AnalyticsCharts.jsx
-
-
-
-
-
-// Time Trend Line Chart Component (Modified for Modal use)
-// Extracted TimeTrendLineChart to AnalyticsCharts.jsx
-
-
-// Spending Habits Component - Splitting into List and Detail
-// Extracted SpendingHabitsContainer to AnalyticsLists.jsx
-
-
-// Top Merchants List Component (Extracted for reuse)
-// Extracted TopMerchantsList to AnalyticsLists.jsx
-
-
-// Spending Velocity Component refined to match image
-// Extracted SpendingVelocityChart to AnalyticsCharts.jsx
-
-// Fixed vs Discretionary Component refined to match image
-// Extracted FixedVsDiscretionaryChart to AnalyticsCharts.jsx
-
-// Re-implemented MerchantAnalysis for modal use
-// Extracted MerchantAnalysis to AnalyticsLists.jsx
-// Spending Heatmap Calendar Component
-// Extracted SpendingHeatmapCalendar to AnalyticsCharts.jsx
-
-// Custom Report Builder Component
-// Extracted CustomReportBuilder to AnalyticsModals.jsx
-
-// Keep existing VoronoiSpendCard component
-// Extracted VoronoiSpendCard to AnalyticsCharts.jsx
-
-// Extracted VoronoiSpendCard to AnalyticsCharts.jsx
-// Extracted CashFlowForecastCard to AnalyticsCharts.jsx
-
-// Debt & Credit Utilization Card Component
-// Extracted DebtCreditUtilizationCard to AnalyticsKPIs.jsx
-
-// Savings & Investment Contributions Component
-// Savings & Investment Contributions Component
-// Extracted SavingsInvestmentCard to AnalyticsKPIs.jsx
-
-// Refactored ScatterInsightsCard
-// Extracted ScatterInsightsCard to AnalyticsCharts.jsx
-
-// Time-of-Day Spend Distribution Component
-// Extracted TimeOfDaySpendDistribution to AnalyticsCharts.jsx
-
-// Advanced Insights Toggle Card (Right)
-// Extracted AdvancedInsightsToggleCard content to AnalyticsV2 components
 
 export default function AnalyticsV2() {
   const [period, setPeriod] = useState("monthly");
@@ -145,13 +68,16 @@ export default function AnalyticsV2() {
     isLoading: contextLoading,
     errorMessage: contextError,
     transactions: contextTransactions,
-    receipts: contextReceipts
+    receipts: contextReceipts,
+    liabilities,
+    liabilitiesLoading,
+    plaidAccounts
   } = useFinancialDataContext();
 
   // --- Analytics Summary Data State ---
   const [analyticsSummary, setAnalyticsSummary] = useState(null);
 
-  // --- Notification Data State ---
+  // --- Notification & Analysis State ---
   const [notifications, setNotifications] = useState([]);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [activeModalType, setActiveModalType] = useState('analysis'); // 'analysis' | 'insights' | 'creditHealth'
@@ -160,47 +86,69 @@ export default function AnalyticsV2() {
   const [creditHealthResult, setCreditHealthResult] = useState(null);
   const [isCreditHealthLoading, setIsCreditHealthLoading] = useState(false);
 
-  // Fetch notifications
-  useEffect(() => {
-    const fetchNotifications = async () => {
+  // --- Metric Detail States ---
+  const [weeklyInsightsData, setWeeklyInsightsData] = useState(null);
+  const [savingsRateData, setSavingsRateData] = useState(null);
+  const [refundsData, setRefundsData] = useState(null);
+  const [budgetTrendData, setBudgetTrendData] = useState(null);
+  const [habitsData, setHabitsData] = useState(null);
+  const [healthScoreData, setHealthScoreData] = useState(null);
+  const [spendingPaceData, setSpendingPaceData] = useState(null);
+
+  // --- UI Control States ---
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  // Consolidated Fetch Function - Staggered for Speed
+  const fetchAllAnalyticsData = useCallback(async () => {
+    if (!isAuthenticated) return;
+
+    // Helper to handle and set state for a promise
+    const handleSettle = async (promise, setter, transform = (d) => d) => {
       try {
-        const response = await NotificationService.getNotifications({ limit: 50 });
-        if (response.data?.success) {
-          const payload = response.data.data;
-          const items = Array.isArray(payload) ? payload : (payload?.notifications || []);
-          setNotifications(items);
+        const res = await promise;
+        if (res.data?.success) {
+          setter(transform(res.data.data));
         }
-      } catch (error) {
-        console.error("Failed to fetch notifications:", error);
+      } catch (err) {
+        console.error(`Fetch failed for:`, err);
       }
     };
-    if (isAuthenticated) {
-      fetchNotifications();
-    }
+
+    // 1. Prioritize Critical KPIs for first render
+    const priorityPromises = [
+      handleSettle(AnalyticsService.getHealthScore(), setHealthScoreData),
+      handleSettle(AnalyticsService.getSpendingPace(), setSpendingPaceData),
+      handleSettle(AnalyticsService.getAnalyticsSummary(), setAnalyticsSummary),
+      handleSettle(AnalyticsService.getSavingsRate(), setSavingsRateData)
+    ];
+
+    // Mark initial loading as done once priority data starts arriving (or after a short timeout)
+    Promise.allSettled(priorityPromises).finally(() => {
+      setIsInitialLoading(false);
+    });
+
+    // 2. Fetch Secondary Data in the background
+    const secondaryFetch = async () => {
+      handleSettle(NotificationService.getNotifications({ limit: 50 }), (payload) => {
+        setNotifications(Array.isArray(payload) ? payload : (payload?.notifications || []));
+      });
+      handleSettle(InsightsService.generateInsights({ categories: ['spending'], forceRefresh: false, priority: 'high' }), setGenerationResult);
+      handleSettle(InsightsService.getInsightsSummary(), setInsightsSummary);
+      handleSettle(AnalyticsService.getWeeklyInsights(), setWeeklyInsightsData);
+      handleSettle(AnalyticsService.getBudgetTrendSummary(), setBudgetTrendData);
+      handleSettle(AnalyticsService.getSpendingHabits(), (data) => setHabitsData(data?.habits));
+      handleSettle(AnalyticsService.getRefundsSummary(), setRefundsData);
+      handleSettle(AnalyticsService.getCreditHealth(), setCreditHealthResult);
+    };
+
+    secondaryFetch();
   }, [isAuthenticated]);
 
-  // Fetch generation result and insights summary
   useEffect(() => {
     if (isAuthenticated) {
-      // Latest Analysis Data
-      InsightsService.generateInsights({
-        categories: ['spending'],
-        forceRefresh: false,
-        priority: 'high'
-      }).then(response => {
-        if (response.data?.success) {
-          setGenerationResult(response.data.data);
-        }
-      }).catch(err => console.warn('Failed to fetch latest analysis:', err));
-
-      // Insights Summary
-      InsightsService.getInsightsSummary().then(response => {
-        if (response.data?.success) {
-          setInsightsSummary(response.data.data);
-        }
-      }).catch(err => console.warn('Failed to fetch insights summary:', err));
+      fetchAllAnalyticsData();
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, fetchAllAnalyticsData]);
 
   const handleMarkRead = async (id) => {
     try {
@@ -306,89 +254,6 @@ export default function AnalyticsV2() {
 
   const unreadCount = notifications.length + billNotifications.length;
 
-  // --- Weekly Insights Data State ---
-  const [weeklyInsightsData, setWeeklyInsightsData] = useState(null);
-
-  useEffect(() => {
-    const fetchWeeklyInsights = async () => {
-      try {
-        const response = await AnalyticsService.getWeeklyInsights();
-        if (response.data?.success) {
-          setWeeklyInsightsData(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch weekly insights:", error);
-      }
-    };
-    fetchWeeklyInsights();
-  }, []);
-  // --- End Weekly Insights Data State ---
-
-  // --- Savings Rate Data State ---
-  const [savingsRateData, setSavingsRateData] = useState(null);
-  useEffect(() => {
-    const fetchSavingsRate = async () => {
-      try {
-        const response = await AnalyticsService.getSavingsRate();
-        if (response.data?.success) {
-          setSavingsRateData(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch savings rate:", error);
-      }
-    };
-    fetchSavingsRate();
-  }, []);
-  // --- End Savings Rate Data State ---
-
-  // --- Refunds Data State ---
-  const [refundsData, setRefundsData] = useState(null);
-  useEffect(() => {
-    const fetchRefunds = async () => {
-      try {
-        const response = await AnalyticsService.getRefundsSummary();
-        if (response.data?.success) {
-          setRefundsData(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch refunds summary:", error);
-      }
-    };
-    fetchRefunds();
-  }, []);
-  // --- End Refunds Data State ---
-
-  useEffect(() => {
-    const fetchSummary = async () => {
-      try {
-        const response = await AnalyticsService.getAnalyticsSummary();
-        if (response.data?.success) {
-          setAnalyticsSummary(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch analytics summary:", error);
-      }
-    };
-    fetchSummary();
-  }, []);
-
-  // --- Budget Trend Data State ---
-  const [budgetTrendData, setBudgetTrendData] = useState(null);
-  useEffect(() => {
-    const fetchBudgetTrend = async () => {
-      try {
-        const response = await AnalyticsService.getBudgetTrendSummary();
-        if (response.data?.success) {
-          setBudgetTrendData(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch budget trend summary:", error);
-      }
-    };
-    fetchBudgetTrend();
-  }, []);
-  // --- End Budget Trend Data State ---
-
   // This part is inside the Layout in original file, I need to check where KPITile is rendered.
   // Let's modify the place where kpiData is defined or used to include the fetched data.
 
@@ -443,41 +308,9 @@ export default function AnalyticsV2() {
 
   // --- End Analytics Summary Data State ---
 
-  // --- Spending Habits Data State ---
-  const [habitsData, setHabitsData] = useState(null);
-
-  useEffect(() => {
-    const fetchHabits = async () => {
-      try {
-        const response = await AnalyticsService.getSpendingHabits();
-        if (response.data?.success) {
-          setHabitsData(response.data.data.habits);
-        }
-      } catch (error) {
-        console.error("Failed to fetch spending habits:", error);
-      }
-    };
-    fetchHabits();
-  }, []);
   // --- End Spending Habits Data State ---
 
 
-  // --- Health Score Data State ---
-  const [healthScoreData, setHealthScoreData] = useState(null);
-
-  useEffect(() => {
-    const fetchHealthScore = async () => {
-      try {
-        const response = await AnalyticsService.getHealthScore();
-        if (response.data?.success) {
-          setHealthScoreData(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch health score:", error);
-      }
-    };
-    fetchHealthScore();
-  }, []);
   // --- End Health Score Data State ---
 
 
@@ -488,7 +321,8 @@ export default function AnalyticsV2() {
 
 
 
-  const { goals } = useGoals({}, isAuthenticated);
+  // const { goals } = useGoals({}, isAuthenticated);
+  const goals = []; // Disabled per user request
 
   const forecastData = rawForecastData;
   const loading = (contextLoading && !spending) || (authLoading && !isAuthenticated);
@@ -506,18 +340,23 @@ export default function AnalyticsV2() {
     return [...(contextTransactions || []), ...fromReceipts];
   }, [contextTransactions, contextReceipts]);
 
-  // --- Category Spending Calculation (Shared) ---
-  const categorySpendingData = useMemo(() => {
+  // Optimized: Filter once for the 30-day window and reuse
+  const recentTransactions = useMemo(() => {
     if (!transactionsForScatter || transactionsForScatter.length === 0) return [];
-
-    const categoryMap = new Map();
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    transactionsForScatter.forEach((tx) => {
+    return transactionsForScatter.filter(tx => {
       const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
-      if (txDate < thirtyDaysAgo) return;
+      return txDate >= thirtyDaysAgo;
+    });
+  }, [transactionsForScatter]);
 
+  // --- Category Spending Calculation (Shared) ---
+  const categorySpendingData = useMemo(() => {
+    if (recentTransactions.length === 0) return [];
+
+    const categoryMap = new Map();
+    recentTransactions.forEach((tx) => {
       const amount = Math.abs(Number(tx.amount || 0));
       if (amount <= 0) return;
 
@@ -563,148 +402,29 @@ export default function AnalyticsV2() {
     return filtered;
   }, [categorySpendingData]);
 
-  // --- Financial Health Calculations ---
+  // Simplified Metrics - Prioritize Backend Data
   const financialMetrics = useMemo(() => {
-    // 1. Wealth Velocity (Progress Acceleration)
-    const baseForecast = forecastData?.forecasts?.base || {};
-    const summary = baseForecast.summary || forecastData?.summary || {};
-    const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
+    const score = healthScoreData?.score ?? 50;
+    const healthLevel = healthScoreData?.level ?? "Fair";
+    const totalRefunds = refundsData?.totalRefunds ?? analyticsSummary?.totalRefunds ?? 0;
+    const wealthVelocity = analyticsSummary?.wealthVelocity ?? "0.0";
+    const savingsRate = savingsRateData?.current_rate ?? analyticsSummary?.savingsRate ?? 0;
+    const budgetUtilization = budgetTrendData?.currentMonth?.budgetUsedPercentage ?? analyticsSummary?.budgetUtilization ?? 0;
+    const netCashFlow = Number(analyticsSummary?.trends?.netCashFlow?.[analyticsSummary?.trends?.netCashFlow?.length - 1]?.value ?? 0);
+    const runwayDays = Number(analyticsSummary?.runwayDays ?? 0);
 
-    // We'll define Wealth Velocity as the speed of asset accumulation: (Savings + Investments) / Income
-    // This is more actionable than raw cash flow.
-
-    // 2. Savings Rate & Budget Adherence
-    // Filter for current month to match Dashboard's default 'month' period
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-    const txs = (transactionsForScatter || []).filter(tx => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
-      return txDate >= startOfMonth && txDate <= now;
-    });
-
-    let monthlyIncome = 0;
-    let monthlyExpenses = 0;
-    let totalRefunds = 0;
-    txs.forEach(tx => {
-      const amount = Number(tx.amount || 0);
-      const type = String(tx.type || '').toLowerCase();
-      const category = String(tx.category || '').toLowerCase();
-      const isRefund = tx.isRefund || type === 'refund' || category.includes('refund');
-
-      if (tx.id?.startsWith('receipt_')) {
-        monthlyExpenses += Math.abs(amount);
-      } else if (isRefund) {
-        totalRefunds += Math.abs(amount);
-      } else if (amount < 0) {
-        monthlyIncome += Math.abs(amount);
-      } else {
-        monthlyExpenses += amount;
-      }
-    });
-
-    const totalInflow = monthlyIncome + totalRefunds;
-    const savingsAmount = Math.max(0, totalInflow - monthlyExpenses);
-    const savingsRate = totalInflow > 0 ? (savingsAmount / totalInflow) * 100 : 0;
-
-    // 3. Budget Adherence (against bills)
-    const fixedCosts = (bills || []).reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
-    const budgetUtilization = fixedCosts > 0 ? Math.min(Math.round((monthlyExpenses / fixedCosts) * 100), 100) : 0;
-
-    // 4. Runway / Cushion
-    const runwayDays = Number(baseForecast?.runway?.runwayDays ?? forecastData?.runwayDays ?? 0);
-
-    // Health Score Logic (Matching Dashboard/SummaryBoxes logic exactly)
-    let totalScore = 50; // Base score
-    if (savingsRate > 20) totalScore += 30;
-    else if (savingsRate > 15) totalScore += 25;
-    else if (savingsRate > 10) totalScore += 20;
-    else if (savingsRate > 5) totalScore += 15;
-    else if (savingsRate > 0) totalScore += 10;
-    else totalScore -= 10;
-
-    if (currentBalance > 10000) totalScore += 20;
-    else if (currentBalance > 5000) totalScore += 15;
-    else if (currentBalance > 1000) totalScore += 10;
-    else if (currentBalance > 0) totalScore += 5;
-
-    const roundedScore = Math.max(0, Math.min(100, totalScore));
-
-    let healthLevel = 'Low';
-    if (roundedScore >= 90) healthLevel = 'Great';
-    else if (roundedScore >= 75) healthLevel = 'Good';
-    else if (roundedScore >= 60) healthLevel = 'Fair';
-    else if (roundedScore >= 40) healthLevel = 'Poor';
-
-    // 5. Wealth Velocity Calculation
-    // We'll define this as the "Rate of Wealth Accumulation"
-    const wealthAccumulation = savingsAmount + (totalRefunds * 0.5); // Refunds are "found" wealth
-    const wealthVelocity = totalInflow > 0 ? ((wealthAccumulation / totalInflow) * 100).toFixed(1) : 0;
-
-    // --- Trend Data Generation ---
+    // --- Trend Data Generation (Keep for visualization if backend doesn't provide it smoothed) ---
     const generateTrendData = () => {
-      const days = 30;
-      const trendData = {
-        netFlow: [],
-        savingsRate: [],
-        budget: [],
-        refunds: []
-      };
-
-      const now = new Date();
-      const thirtyDaysAgo = new Date(now.getTime() - (days * 24 * 60 * 60 * 1000));
-
-      const dailyMap = new Map();
-      for (let i = 0; i < days; i++) {
-        const date = new Date(thirtyDaysAgo.getTime() + (i * 24 * 60 * 60 * 1000)).toISOString().split('T')[0];
-        dailyMap.set(date, { income: 0, expense: 0, refunds: 0 });
+      // Use trends from analyticsSummary if available
+      if (analyticsSummary?.trends) {
+        return {
+          netFlow: analyticsSummary.trends.netCashFlow?.map(v => ({ value: v.value })) || [],
+          savingsRate: analyticsSummary.trends.savingsRate?.map(v => ({ value: v.value })) || [],
+          budget: analyticsSummary.trends.budgetStatus?.map(v => ({ value: v.value })) || [],
+          refunds: analyticsSummary.trends.refunds?.map(v => ({ value: v.value })) || []
+        };
       }
-
-      txs.forEach(tx => {
-        const dateStr = new Date(tx.date || tx.createdAt || tx.posted_at).toISOString().split('T')[0];
-        if (dailyMap.has(dateStr)) {
-          const day = dailyMap.get(dateStr);
-          const amount = Number(tx.amount || 0);
-          const type = String(tx.type || '').toLowerCase();
-          const category = String(tx.category || '').toLowerCase();
-          const isRefund = tx.isRefund || type === 'refund' || category.includes('refund');
-
-          if (tx.id?.startsWith('receipt_')) {
-            day.expense += Math.abs(amount);
-          } else if (isRefund) {
-            day.refunds += Math.abs(amount);
-          } else if (amount < 0) {
-            day.income += Math.abs(amount);
-          } else {
-            day.expense += amount;
-          }
-        }
-      });
-
-      let cumulativeRefunds = 0;
-      dailyMap.forEach((vals, date) => {
-        const dailyInflow = vals.income + vals.refunds;
-        const dailyNet = dailyInflow - vals.expense;
-        const dailyUtilization = fixedCosts > 0 ? (vals.expense / (fixedCosts / 30)) * 100 : 0;
-
-        cumulativeRefunds += vals.refunds;
-
-        // Calculate Daily Wealth Velocity % (Efficiency)
-        const dailyVelocity = dailyInflow > 0 ? (Math.max(0, dailyNet) / dailyInflow) * 100 : 0;
-
-        // Use a simple 3-day moving average for smoothing if there's enough data
-        const prevValues = trendData.netFlow.slice(-2).map(v => v.value);
-        const smoothedValue = prevValues.length > 0
-          ? (prevValues.reduce((a, b) => a + b, 0) + dailyVelocity) / (prevValues.length + 1)
-          : dailyVelocity;
-
-        trendData.netFlow.push({ value: smoothedValue });
-        trendData.savingsRate.push({ value: dailyVelocity });
-        trendData.budget.push({ value: Math.min(100, dailyUtilization) });
-        trendData.refunds.push({ value: cumulativeRefunds });
-      });
-
-      return trendData;
+      return { netFlow: [], savingsRate: [], budget: [], refunds: [] };
     };
 
     return {
@@ -714,11 +434,11 @@ export default function AnalyticsV2() {
       budgetUtilization,
       runwayDays,
       totalRefunds,
-      score: roundedScore,
+      score,
       healthLevel,
       trends: generateTrendData()
     };
-  }, [transactionsForScatter, forecastData, bills]);
+  }, [analyticsSummary, healthScoreData, savingsRateData, budgetTrendData, refundsData]);
 
   if (!isAuthenticated && !authLoading) {
     return (
@@ -779,17 +499,9 @@ export default function AnalyticsV2() {
           </div>
         </div>
 
-        {/* Main Content Container - Styling Removed */}
         <div className="">
           <div className="space-y-4">
-            {loading ? (
-              <div className="flex h-72 items-center justify-center">
-                <div className="text-center text-slate-500">
-                  <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-purple-500" />
-                  Loading analytics from backend...
-                </div>
-              </div>
-            ) : error ? (
+            {error ? (
               <div className="flex h-72 items-center justify-center">
                 <div className="flex items-center gap-3 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
                   <AlertCircle className="h-4 w-4" />
@@ -804,9 +516,10 @@ export default function AnalyticsV2() {
                     {/* Left Column: Financial Health Score Card */}
                     <div className="flex flex-col">
                       <FinancialHealthScoreHub
-                        score={financialMetrics.score}
-                        healthLevel={financialMetrics.healthLevel}
+                        score={healthScoreData?.score}
+                        healthLevel={healthScoreData?.level}
                         drivers={healthScoreData ? healthScoreData.drivers : []}
+                        loading={isInitialLoading}
                       />
                     </div>
 
@@ -815,6 +528,8 @@ export default function AnalyticsV2() {
                       {/* Column 1: Primary Insights (Left) */}
                       <div className="space-y-6 flex flex-col">
                         <SpendingPaceCard
+                          paceData={spendingPaceData}
+                          loading={isInitialLoading}
                           onViewBreakdown={() => setShowSpendingModal(true)}
                         />
                         <FocusCard
@@ -827,8 +542,9 @@ export default function AnalyticsV2() {
                       {/* Column 2: Secondary Insights (Right) */}
                       <div className="space-y-6 flex flex-col">
                         <SavingsRateCard
-                          rate={kpiData.savingsRate?.value || 0}
-                          benchmark={kpiData.savingsRate?.benchmark}
+                          rate={financialMetrics.savingsRate}
+                          benchmark={savingsRateData?.benchmark}
+                          loading={isInitialLoading}
                         />
                         <div className="flex-1 space-y-6 flex flex-col">
                           <FocusCard
@@ -840,15 +556,16 @@ export default function AnalyticsV2() {
                             title="Wealth Velocity"
                             value={
                               <span className="flex items-baseline">
-                                {kpiData.wealthVelocity?.value || "0.0"}
+                                {financialMetrics.wealthVelocity || "0.0"}
                               </span>
                             }
                             subValue="Income vs Expense Spikes"
                             color="#8b5cf6"
-                            trend={Number(kpiData.wealthVelocity?.trend || 0)}
-                            chartData={kpiData.wealthVelocity?.chartData}
+                            trend={Number(financialMetrics.trends?.netFlow?.[financialMetrics.trends.netFlow.length - 1]?.value || 0)}
+                            chartData={financialMetrics.trends?.netFlow}
                             chartColor="#8b5cf6"
                             className="min-h-[130px] p-6 pb-3"
+                            loading={isInitialLoading}
                           />
                         </div>
                       </div>
@@ -865,7 +582,7 @@ export default function AnalyticsV2() {
                     transition={{ duration: 0.3 }}
                     whileHover={{ y: -5 }}
                   >
-                    <CategoryPieChart data={pieChartData} onShowTrends={setShowTrends} />
+                    <CategoryPieChart data={pieChartData} onShowTrends={setShowTrends} loading={isInitialLoading} />
                   </motion.div>
                   <motion.div
                     className="xl:col-span-9"
@@ -874,7 +591,7 @@ export default function AnalyticsV2() {
                     transition={{ duration: 0.3, delay: 0.1 }}
                     whileHover={{ y: -5 }}
                   >
-                    <SpendingHabitsContainer transactions={transactionsForScatter} habitsData={habitsData} />
+                    <SpendingHabitsContainer transactions={transactionsForScatter} habitsData={habitsData} loading={isInitialLoading} />
                   </motion.div>
                 </div>
 
@@ -922,7 +639,12 @@ export default function AnalyticsV2() {
                     transition={{ duration: 0.3, delay: 0.2 }}
                     whileHover={{ y: -5 }}
                   >
-                    <DebtCreditUtilizationCard />
+                    <DebtCreditUtilizationCard
+                      liabilities={liabilities}
+                      creditHealth={creditHealthResult}
+                      accounts={plaidAccounts} // Pass accounts for name resolution
+                      loading={isInitialLoading || liabilitiesLoading}
+                    />
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
@@ -963,7 +685,10 @@ export default function AnalyticsV2() {
         <DialogContent className={`p-0 border-none bg-transparent shadow-none ${activeModalType === 'creditHealth' ? 'max-w-lg' : 'max-w-md'} w-full flex justify-center items-center`}>
           <div className="w-full">
             {activeModalType === 'creditHealth' ? (
-              <CreditHealthDetailView data={creditHealthResult} />
+              <CreditHealthDetailView
+                data={creditHealthResult}
+                onClose={() => setIsNotificationModalOpen(false)}
+              />
             ) : activeModalType === 'analysis' ? (
               <AnalysisDetailView data={generationResult} />
             ) : (

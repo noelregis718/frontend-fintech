@@ -4,7 +4,7 @@ import { Button } from "../../ui/button";
 import { formatCurrency } from "./AnalyticsUtils";
 
 // Spending Habits Component
-export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
+export const SpendingHabitsContainer = ({ transactions, habitsData, loading = false }) => {
     const defaultLabels = {
         late_night_food: "trips",
         subscription_pattern: "services",
@@ -99,6 +99,21 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
 
         return hourlyPoints;
     }, [selectedHabit?.timeframe]);
+
+    if (loading) {
+        return (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden h-[400px] w-full animate-pulse flex flex-col xl:flex-row">
+                <div className="xl:w-[420px] border-r border-slate-100 p-6 space-y-4">
+                    <div className="h-6 w-40 bg-slate-100 rounded mb-6" />
+                    {[1, 2, 3, 4].map(i => <div key={i} className="h-12 bg-slate-50 rounded" />)}
+                </div>
+                <div className="flex-1 p-8 flex flex-col items-center justify-center space-y-4">
+                    <div className="w-32 h-32 rounded-full bg-slate-50" />
+                    <div className="h-4 w-48 bg-slate-100 rounded" />
+                </div>
+            </div>
+        );
+    }
 
     if (habits.length === 0) return null;
 

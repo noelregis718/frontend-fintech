@@ -80,22 +80,27 @@ export default function CardDetails() {
                     limit: acc.balances?.limit || 0,
                     apr: accountLiabilities?.aprs?.length > 0
                         ? `${accountLiabilities.aprs[0].apr_percentage}%`
-                        : (acc.apr ? `${acc.apr}%` : '18.99%'),
-                    nextDueDate: accountLiabilities?.next_payment_due_date || acc.nextDueDate || '2026-03-05',
-                    minPayment: accountLiabilities?.minimum_payment_amount || acc.minPayment || 125.00,
+                        : (acc.apr ? `${acc.apr}%` : null),
+                    nextDueDate: accountLiabilities?.next_payment_due_date || acc.nextDueDate || null,
+                    minPayment: accountLiabilities?.minimum_payment_amount || acc.minPayment || 0,
                     statementBalance: accountLiabilities?.last_statement_balance || acc.statementBalance || acc.balances?.current || 0,
                     lastPaymentAmount: accountLiabilities?.last_payment_amount,
                     lastPaymentDate: accountLiabilities?.last_payment_date,
                     lastStatementIssueDate: accountLiabilities?.last_statement_issue_date,
                     isOverdue: accountLiabilities?.is_overdue || false,
-                    expDate: '12/28',
+                    expDate: acc.expDate || '**/**',
                     bg: 'bg-gradient-to-br from-[#4c1d95] via-[#6d28d9] to-[#8b5cf6]',
                     text: 'text-white',
                     eyeBg: 'bg-white/20 hover:bg-white/30',
-                    totalRewards: 1250,
-                    rewardsRate: '2% Cashback',
+                    totalRewards: acc.totalRewards || 0,
+                    rewardsRate: acc.rewardsRate || 'N/A',
                     type: 'Credit',
-                    owners: acc.owners
+                    owners: acc.owners,
+                    institutionId: acc.institution_id || acc.institutionId || 'N/A',
+                    institutionName: acc.institutionName,
+                    utilization: acc.balances?.limit > 0
+                        ? ((acc.balances?.current || 0) / acc.balances?.limit * 100).toFixed(1)
+                        : 0
                 };
             });
         }
@@ -179,10 +184,10 @@ export default function CardDetails() {
     const userData = {
         name: (currentCard.owners && currentCard.owners.length > 0 && currentCard.owners[0].names && currentCard.owners[0].names.length > 0)
             ? currentCard.owners[0].names[0]
-            : (user?.fullName || user?.full_name || 'User'),
-        email: user?.email || 'user@example.com',
-        address: '123 Finance Way, New York, NY',
-        phone: '+1 (555) 000-0000'
+            : (user?.fullName || user?.full_name || ''),
+        email: user?.email || '',
+        address: user?.address || 'No address provided',
+        phone: user?.phone || 'No phone provided'
     };
 
 
@@ -240,15 +245,15 @@ export default function CardDetails() {
                             animate={{ opacity: 1, x: 0 }}
                             exit={{ opacity: 0, x: -20 }}
                             whileHover={{ y: -5, transition: { duration: 0.2 } }}
-                            className={`group relative min-h-[235px] ${currentCard.bg} rounded-xl p-5 text-white shadow-xl hover:shadow-2xl overflow-hidden border border-white/10 transition-shadow duration-300`}
+                            className={`group relative min-h-[190px] ${currentCard.bg} rounded-xl p-8 text-white shadow-xl hover:shadow-2xl overflow-hidden border border-white/10 transition-shadow duration-300`}
                         >
                             <div className={`relative z-10 h-full flex flex-col justify-between ${currentCard.text || 'text-white'}`}>
                                 <div className="flex justify-between items-start">
                                     <div className="flex flex-col">
-                                        <h3 className="text-[26px] font-black italic tracking-tighter uppercase leading-none mb-1.5">
+                                        <h3 className="text-[20px] font-black italic tracking-tighter uppercase leading-none mb-1.5">
                                             {currentCard.brand}
                                         </h3>
-                                        <span className="text-[12px] font-bold opacity-70 uppercase tracking-widest leading-none">
+                                        <span className="text-[10px] font-bold opacity-70 uppercase tracking-widest leading-none">
                                             {currentCard.name}
                                         </span>
                                     </div>
@@ -267,15 +272,15 @@ export default function CardDetails() {
                                 </div>
 
                                 <div className="flex-1 flex items-center justify-start my-4">
-                                    <p className="font-mono text-[18.5px] font-bold tracking-[0.25em] opacity-90 whitespace-nowrap">
-                                        {showDetails ? `4532 1500 1256 ${currentCard.mask}` : `**** **** **** ${currentCard.mask}`}
+                                    <p className="font-mono text-[15px] font-bold tracking-[0.25em] opacity-90 whitespace-nowrap">
+                                        {`**** **** **** ${currentCard.mask}`}
                                     </p>
                                 </div>
 
                                 <div className="flex justify-between items-end mt-auto">
                                     <div className="flex flex-col">
                                         <span className="text-[10px] opacity-70 mb-1 font-bold uppercase tracking-wider">Card Holder</span>
-                                        <span className="text-[16px] font-bold leading-none uppercase">{userData.name}</span>
+                                        <span className="text-[13px] font-bold leading-none uppercase">{userData.name}</span>
                                     </div>
 
                                     <div className="flex items-center gap-2 mb-1">
@@ -286,8 +291,8 @@ export default function CardDetails() {
 
                                     <div className="flex flex-col items-end">
                                         <span className="text-[10px] opacity-70 mb-1 font-bold uppercase tracking-wider">Expires</span>
-                                        <span className="text-[16px] font-bold font-mono leading-none">
-                                            {showDetails ? currentCard.expDate : "**/**"}
+                                        <span className="text-[13px] font-bold font-mono leading-none">
+                                            {showDetails ? "N/A" : "**/**"}
                                         </span>
                                     </div>
                                 </div>
@@ -312,22 +317,22 @@ export default function CardDetails() {
                     </AnimatePresence>
 
                     {/* User Profile Info */}
-                    <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white rounded-xl transition-all duration-300 hover:-translate-y-1 min-h-[235px]">
-                        <CardHeader className="pb-3 border-b border-gray-100 mb-3">
+                    <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white rounded-xl transition-all duration-300 hover:-translate-y-1 min-h-[175px]">
+                        <CardHeader className="pb-1.5 border-b border-gray-100 mb-4">
                             <CardTitle className="text-[18.5px] font-black tracking-tight">Account Details</CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-5">
+                        <CardContent className="space-y-1.5 pb-4">
                             <div>
-                                <p className="text-[10px] text-gray-500 font-black tracking-tight mb-0.5">Account Name</p>
-                                <p className="text-sm text-gray-900 font-bold">{currentCard.name}</p>
+                                <p className="text-[12px] text-gray-500 font-black tracking-tight mb-0.5">Account Name</p>
+                                <p className="text-[16px] text-gray-900 font-bold">{currentCard.name}</p>
                             </div>
                             <div>
-                                <p className="text-[10px] text-gray-500 font-black tracking-tight mb-0.5">Institution</p>
-                                <p className="text-sm text-gray-900 font-bold">{currentCard.brand.toUpperCase().includes('VISA') ? 'Wells Fargo' : currentCard.brand.toUpperCase().includes('AMEX') ? 'American Express' : 'TD Bank'}</p>
+                                <p className="text-[12px] text-gray-500 font-black tracking-tight mb-0.5">Institution</p>
+                                <p className="text-[16px] text-gray-900 font-bold">{currentCard.institutionName || currentCard.brand}</p>
                             </div>
                             <div>
-                                <p className="text-[10px] text-gray-500 font-black tracking-tight mb-0.5">Status</p>
-                                <p className="text-sm text-gray-900 font-bold">Connected via Plaid</p>
+                                <p className="text-[12px] text-gray-500 font-black tracking-tight mb-0.5">Status</p>
+                                <p className="text-[16px] text-gray-900 font-bold">Connected via Plaid</p>
                             </div>
                         </CardContent>
                     </Card>
@@ -339,25 +344,25 @@ export default function CardDetails() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                         <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardContent className="p-6">
-                                <p className="text-sm font-black tracking-tight text-gray-500 mb-2">Current Balance</p>
-                                <h2 className="text-[16.5px] font-black text-gray-900">${currentCard.balance.toLocaleString()}</h2>
+                                <p className="text-[18.5px] font-black tracking-tight text-gray-900 mb-2">Current Balance</p>
+                                <h2 className="text-[22px] font-black text-gray-900">${currentCard.balance.toLocaleString()}</h2>
                                 <div className="mt-2 text-[11px] text-gray-500 font-black tracking-tight">Updated just now</div>
                             </CardContent>
                         </Card>
 
                         <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardContent className="p-6">
-                                <p className="text-sm font-black tracking-tight text-gray-500 mb-2">Available</p>
-                                <h2 className="text-[16.5px] font-black text-gray-900">${currentCard.available.toLocaleString()}</h2>
+                                <p className="text-[18.5px] font-black tracking-tight text-gray-900 mb-2">Available</p>
+                                <h2 className="text-[22px] font-black text-gray-900">${currentCard.available.toLocaleString()}</h2>
                                 <div className="mt-2 text-[11px] text-gray-500 font-black tracking-tight">Limit: ${currentCard.limit.toLocaleString()}</div>
                             </CardContent>
                         </Card>
 
                         <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardContent className="p-6">
-                                <p className="text-sm font-black tracking-tight text-gray-500 mb-2">Rewards</p>
-                                <h2 className="text-[16.5px] font-black text-gray-900">${currentCard.totalRewards.toLocaleString()}</h2>
-                                <div className="mt-2 text-[11px] text-indigo-600 font-black tracking-tight">{currentCard.rewardsRate}</div>
+                                <p className="text-[18.5px] font-black tracking-tight text-gray-900 mb-2">Institution Code</p>
+                                <h2 className="text-[22px] font-black text-gray-900">{(currentCard.institutionId || '').replace(/^ins_/, '') || 'N/A'}</h2>
+                                <div className="mt-2 text-[11px] text-gray-500 font-black tracking-tight">System ID</div>
                             </CardContent>
                         </Card>
                     </div>
@@ -366,40 +371,48 @@ export default function CardDetails() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardHeader className="bg-gray-50/50 pb-2">
-                                <CardTitle className="text-[18.5px] font-black tracking-tight">Utilization</CardTitle>
-                                <CardDescription className="text-[11px] font-black tracking-tight text-gray-400">Current limit usage percentage</CardDescription>
+                                <CardTitle className="text-[18.5px] font-black tracking-tight text-gray-900">Utilization</CardTitle>
                             </CardHeader>
-                            <CardContent className="pt-0 space-y-2">
-                                <div className="flex items-center">
-                                    <span className="text-[32px] font-black text-gray-900">{currentCard.utilization}%</span>
+                            <CardContent className="pt-0 space-y-1">
+                                <div className="flex items-center mb-2">
+                                    <span className="text-[36px] font-black text-gray-900">{currentCard.utilization}%</span>
                                 </div>
-                                <div className="h-1" />
                                 <Progress value={currentCard.utilization} className="h-3 bg-gray-100 rounded-lg overflow-hidden" />
                                 <div className="h-3" />
-                                <p className="text-xs text-gray-500 font-black leading-relaxed border-l-2 border-indigo-200 pl-4 py-1 tracking-tight">
+                                <p className="text-[10px] text-gray-500 font-black leading-relaxed border-l-2 border-indigo-200 pl-3 py-0.5 tracking-tight">
                                     {currentCard.type === 'Credit'
                                         ? "Maintaining utilization below 30% improves credit score stability."
                                         : "This is a depository account. Balance indicates liquid cash available."}
                                 </p>
+                                <div className="h-2" />
+                                <div className="grid grid-cols-2 gap-2 mt-2 pt-2 border-t border-gray-100">
+                                    <div className="p-2 border border-gray-200 bg-gray-100 rounded-lg">
+                                        <p className="text-[9px] text-gray-400 font-black tracking-tight mb-0.5">Statement</p>
+                                        <p className="text-sm font-bold text-gray-900">${(currentCard.statementBalance || 0).toFixed(2)}</p>
+                                    </div>
+                                    <div className="p-2 border border-gray-200 bg-gray-100 rounded-lg">
+                                        <p className="text-[9px] text-gray-400 font-black tracking-tight mb-0.5">Rate (APR)</p>
+                                        <p className="text-sm font-bold text-gray-900">{currentCard.apr || '0.00%'}</p>
+                                    </div>
+                                </div>
                             </CardContent>
                         </Card>
 
                         <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardHeader className="bg-gray-50/50 pb-2">
                                 <div className="flex items-center justify-between">
-                                    <CardTitle className="text-[18.5px] font-black tracking-tight">Payment</CardTitle>
+                                    <CardTitle className="text-[18.5px] font-black tracking-tight text-gray-900">Payment</CardTitle>
                                     {currentCard.isOverdue && (
                                         <Badge variant="destructive" className="bg-rose-500 text-white border-0 font-bold tracking-widest text-[9px] px-1.5 py-0">Overdue</Badge>
                                     )}
                                 </div>
-                                <CardDescription className="text-[11px] font-black tracking-tight text-gray-400">Upcoming obligations and details</CardDescription>
                             </CardHeader>
                             <CardContent className="pt-1 space-y-4">
                                 <div className="space-y-2">
-                                    <div className="flex justify-between items-center bg-gray-100 p-3 border border-gray-200 rounded-lg">
+                                    <div className="flex justify-between items-center bg-gray-100 p-3 border border-gray-200 rounded-lg mb-4">
                                         <div>
                                             <p className="text-[10px] text-gray-500 font-black tracking-tight mb-1">Due Date</p>
-                                            <p className="text-[16.5px] font-black text-gray-900">
+                                            <p className="text-[22px] font-black text-gray-900 leading-none pb-1">
                                                 {currentCard.nextDueDate ? new Date(currentCard.nextDueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}
                                             </p>
                                         </div>
@@ -408,32 +421,19 @@ export default function CardDetails() {
                                             <p className="text-[16.5px] font-black text-gray-900">${(currentCard.minPayment || 0).toFixed(2)}</p>
                                         </div>
                                     </div>
-                                    <div className="h-1" />
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="p-2.5 border border-gray-200 bg-gray-100 rounded-lg">
-                                            <p className="text-[9px] text-gray-400 font-black tracking-tight mb-1">Statement</p>
-                                            <p className="text-sm font-bold text-gray-900">${(currentCard.statementBalance || 0).toFixed(2)}</p>
-                                        </div>
-                                        <div className="p-2.5 border border-gray-200 bg-gray-100 rounded-lg">
-                                            <p className="text-[9px] text-gray-400 font-black tracking-tight mb-1">Rate (APR)</p>
-                                            <p className="text-sm font-bold text-gray-900">{currentCard.apr || '0.00%'}</p>
+
+                                    <div className="p-3 border border-gray-200 bg-emerald-50/30 rounded-lg">
+                                        <p className="text-[10px] text-gray-500 font-black tracking-tight mb-1">Last Payment</p>
+                                        <div className="flex justify-between items-center">
+                                            <p className="text-sm font-bold text-gray-900">${(currentCard.lastPaymentAmount || 0).toLocaleString()}</p>
+                                            <p className="text-[11px] text-gray-500">{currentCard.lastPaymentDate ? new Date(currentCard.lastPaymentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'N/A'}</p>
                                         </div>
                                     </div>
-                                    {currentCard.lastPaymentAmount !== undefined && (
-                                        <div className="p-3 border border-gray-200 bg-emerald-50/30 rounded-lg">
-                                            <p className="text-[10px] text-gray-500 font-black tracking-tight mb-1">Last Payment</p>
-                                            <div className="flex justify-between items-center">
-                                                <p className="text-sm font-bold text-gray-900">${currentCard.lastPaymentAmount.toLocaleString()}</p>
-                                                <p className="text-[11px] text-gray-500">{currentCard.lastPaymentDate ? new Date(currentCard.lastPaymentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'N/A'}</p>
-                                            </div>
-                                        </div>
-                                    )}
-                                    {currentCard.lastStatementIssueDate && (
-                                        <div className="flex justify-between items-center px-1">
-                                            <p className="text-[10px] text-gray-400 font-black tracking-tight">Last Statement Issued</p>
-                                            <p className="text-[10px] font-bold text-gray-500">{new Date(currentCard.lastStatementIssueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
-                                        </div>
-                                    )}
+
+                                    <div className="flex justify-between items-center px-1">
+                                        <p className="text-[10px] text-gray-400 font-black tracking-tight">Last Statement Issued</p>
+                                        <p className="text-[10px] font-bold text-gray-500">{currentCard.lastStatementIssueDate ? new Date(currentCard.lastStatementIssueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : 'N/A'}</p>
+                                    </div>
                                 </div>
                             </CardContent>
                         </Card>
@@ -459,8 +459,8 @@ export default function CardDetails() {
                                 <button
                                     onClick={() => setViewMode('bills')}
                                     className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-[11px] font-black uppercase transition-all ${viewMode === 'bills'
-                                            ? 'bg-white text-indigo-600 shadow-sm'
-                                            : 'text-gray-500 hover:text-gray-700'
+                                        ? 'bg-white text-indigo-600 shadow-sm'
+                                        : 'text-gray-500 hover:text-gray-700'
                                         }`}
                                 >
                                     <LayoutPanelLeft className="w-3.5 h-3.5" />
@@ -469,8 +469,8 @@ export default function CardDetails() {
                                 <button
                                     onClick={() => setViewMode('transactions')}
                                     className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-[11px] font-black uppercase transition-all ${viewMode === 'transactions'
-                                            ? 'bg-white text-indigo-600 shadow-sm'
-                                            : 'text-gray-500 hover:text-gray-700'
+                                        ? 'bg-white text-indigo-600 shadow-sm'
+                                        : 'text-gray-500 hover:text-gray-700'
                                         }`}
                                 >
                                     <List className="w-3.5 h-3.5" />

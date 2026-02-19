@@ -9,7 +9,6 @@ import Pagination from '../common/Pagination';
 
 const ReceiptList = ({
     receipts = [],
-    tempReceipts = null,
     isSearchMode,
     searchResults = [],
     searchMessage = '',
@@ -27,7 +26,7 @@ const ReceiptList = ({
     hasPrevPage,
     hasNextPage
 }) => {
-    const displayReceipts = tempReceipts || receipts;
+    const displayReceipts = receipts;
 
     return (
         <motion.div

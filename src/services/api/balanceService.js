@@ -37,6 +37,7 @@ export class BalanceService {
 							institutionName: account.institutionName || institutionName,
 							institution_name: account.institution_name || institutionName,
 							item_id: account.item_id || parentItemId,
+                            institution_id: item.institution_id || item.institutionId || account.institution_id || account.institutionId || null, // Added this field
 						});
 					});
 				}
@@ -87,6 +88,8 @@ export class BalanceService {
 						available: availableBalance
 					},
                     owners: account.owners,
+                    institution_id: account.institution_id || null,
+                    institutionId: account.institution_id || null
 				});
 				totalBalance += currentBalance;
 				totalAvailableBalance += availableBalance;

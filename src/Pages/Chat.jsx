@@ -159,7 +159,7 @@ export default function Chat() {
     setAttachments(prev => prev.filter(a => a.id !== id));
   };
 
-  const userInitial = authUser?.firstName?.charAt(0) || authUser?.fullName?.charAt(0) || 'U';
+  const userInitial = authUser?.firstName?.charAt(0) || authUser?.fullName?.charAt(0) || '';
 
   // Conversations Grouping Logic
   const filteredConversations = history.conversations.filter(c =>

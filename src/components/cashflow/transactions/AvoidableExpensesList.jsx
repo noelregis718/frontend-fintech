@@ -13,13 +13,8 @@ const formatCurrency = (value) => {
 
 const AvoidableExpensesList = ({ transactions = [] }) => {
     const avoidableExpenses = useMemo(() => {
-        const REQUIRED_ITEMS = 5;
-        const now = new Date();
-        const ninetyDaysAgo = new Date(now);
-        ninetyDaysAgo.setDate(now.getDate() - 90);
-        ninetyDaysAgo.setHours(0, 0, 0, 0);
-
-        const keywords = ["STARBUCKS", "CAFE", "DINING", "RESTAURANT", "FOOD", "EATS", "GRUBHUB", "DOORDASH", "UBER EATS", "MC DONALDS", "WENDYS", "BURGER KING", "CHIPOTLE", "DUNKIN", "COFFEE", "ENTERTAINMENT", "NETFLIX", "SPOTIFY", "HULU", "DISNEY PLUS", "GAMING", "STEAM", "PLAYSTATION", "XBOX", "SHOPPING", "AMAZON", "TARGET", "WALMART"];
+        const ninetyDaysAgo = new Date();
+        ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
 
         const avoidable = transactions.filter((tx) => {
             if (!isDebitTransaction(tx)) return false;
@@ -30,8 +25,7 @@ const AvoidableExpensesList = ({ transactions = [] }) => {
 
             const cat = (tx.personal_finance_category?.primary || (Array.isArray(tx.category) ? tx.category[0] : tx.category) || "").toUpperCase();
             if (["FOOD_AND_DRINK", "GENERAL_MERCHANDISE", "GENERAL_SERVICES", "TRANSPORTATION"].some(c => cat.includes(c))) return true;
-            const name = String(tx.name || tx.description || "").toUpperCase();
-            return keywords.some(kw => name.includes(kw));
+            return false;
         });
 
         // Map to standard format
@@ -60,16 +54,10 @@ const AvoidableExpensesList = ({ transactions = [] }) => {
             if (!isDuplicate) {
                 tokens.forEach(token => seenWords.add(token));
                 unique.push(item);
-                if (unique.length >= REQUIRED_ITEMS) break;
             }
         }
 
-        const sorted = unique;
-
-        while (sorted.length < REQUIRED_ITEMS) {
-            sorted.push({ name: "—", amount: 0, isPlaceholder: true });
-        }
-        return sorted;
+        return unique;
     }, [transactions]);
 
     return (
@@ -80,12 +68,18 @@ const AvoidableExpensesList = ({ transactions = [] }) => {
                 </CardHeader>
                 <CardContent className="px-6 pb-8">
                     <div className="space-y-4">
-                        {avoidableExpenses.map((item, i) => (
-                            <div key={i} className={`flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer ${item.isPlaceholder ? 'opacity-50' : ''}`}>
-                                <span className="text-sm font-black text-slate-500 tracking-tight leading-tight flex-1 mr-4">{item.name}</span>
-                                <span className="text-sm font-black text-rose-600 whitespace-nowrap tabular-nums">{item.amount > 0 ? formatCurrency(item.amount) : "—"}</span>
+                        {avoidableExpenses.length > 0 ? (
+                            avoidableExpenses.map((item, i) => (
+                                <div key={i} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
+                                    <span className="text-sm font-black text-slate-500 tracking-tight leading-tight flex-1 mr-4">{item.name}</span>
+                                    <span className="text-sm font-black text-rose-600 whitespace-nowrap tabular-nums">{formatCurrency(item.amount)}</span>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="flex flex-col items-center justify-center py-12 text-center">
+                                <span className="text-sm font-bold text-slate-400">No avoidable expenses found</span>
                             </div>
-                        ))}
+                        )}
                     </div>
                 </CardContent>
             </Card>

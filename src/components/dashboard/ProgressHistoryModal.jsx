@@ -12,39 +12,31 @@ import {
 import { format } from 'date-fns';
 import { toast } from 'react-hot-toast';
 
-export default function ProgressHistoryModal({ isOpen, onClose }) {
+export default function ProgressHistoryModal({ isOpen, onClose, goals = [], analyticsData: propsAnalyticsData }) {
   const [historyData, setHistoryData] = useState(null);
-  const [analyticsData, setAnalyticsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchAllGoalsHistory();
+    if (isOpen && goals.length > 0) {
+      fetchGoalsHistory();
+    } else if (isOpen) {
+      setHistoryData({ goals: [], totalEntries: 0 });
     }
-  }, [isOpen]);
+  }, [isOpen, goals]);
 
-  const fetchAllGoalsHistory = async () => {
+  const fetchGoalsHistory = async () => {
     setLoading(true);
     setError(null);
 
     try {
-      // Fetch both history and analytics data in parallel
-      const [goalsResponse, analyticsResponse] = await Promise.all([
-        SavingsGoalService.getGoals(),
-        SavingsGoalService.getSavingsAnalytics()
-      ]);
-
-      const goals = goalsResponse.data?.data || [];
-
       if (goals.length === 0) {
         setHistoryData({ goals: [], totalEntries: 0 });
-        setAnalyticsData(null);
         setLoading(false);
         return;
       }
 
-      // Fetch history for each goal
+      // Fetch history for each goal from the provided goals prop
       const historyPromises = goals.map(async (goal) => {
         try {
           const historyResponse = await SavingsGoalService.getGoalHistory(goal.id);
@@ -64,12 +56,10 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
       });
 
       const allHistory = await Promise.all(historyPromises);
-      setHistoryData({ goals: allHistory, totalEntries: allHistory.reduce((sum, item) => sum + item.totalEntries, 0) });
-
-      // Set analytics data
-      if (analyticsResponse.data?.success) {
-        setAnalyticsData(analyticsResponse.data.data);
-      }
+      setHistoryData({
+        goals: allHistory,
+        totalEntries: allHistory.reduce((sum, item) => sum + item.totalEntries, 0)
+      });
     } catch (error) {
       console.error('Error fetching goals history:', error);
       setError('Failed to load progress history');
@@ -164,7 +154,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                 </div>
 
                 {/* Analytics Section */}
-                {analyticsData && (
+                {propsAnalyticsData && (
                   <div className="space-y-6">
                     <div className="flex items-center gap-2 mb-4">
                       <h3 className="text-lg font-semibold text-gray-900">Savings Analytics</h3>
@@ -176,7 +166,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm text-gray-600">Total Goals</p>
-                            <p className="text-2xl font-bold text-blue-600">{analyticsData.totalGoals}</p>
+                            <p className="text-2xl font-bold text-blue-600">{propsAnalyticsData.totalGoals}</p>
                           </div>
                         </div>
                       </Card>
@@ -185,7 +175,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm text-gray-600">Active Goals</p>
-                            <p className="text-2xl font-bold text-green-600">{analyticsData.activeGoals}</p>
+                            <p className="text-2xl font-bold text-green-600">{propsAnalyticsData.activeGoals}</p>
                           </div>
                         </div>
                       </Card>
@@ -194,7 +184,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm text-gray-600">Total Saved</p>
-                            <p className="text-2xl font-bold text-purple-600">${analyticsData.totalCurrentAmount?.toLocaleString() || 0}</p>
+                            <p className="text-2xl font-bold text-purple-600">${propsAnalyticsData.totalCurrentAmount?.toLocaleString() || 0}</p>
                           </div>
                         </div>
                       </Card>
@@ -203,7 +193,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm text-gray-600">Target Amount</p>
-                            <p className="text-2xl font-bold text-orange-600">${analyticsData.totalTargetAmount?.toLocaleString() || 0}</p>
+                            <p className="text-2xl font-bold text-orange-600">${propsAnalyticsData.totalTargetAmount?.toLocaleString() || 0}</p>
                           </div>
                         </div>
                       </Card>
@@ -219,23 +209,23 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                           <div>
                             <div className="flex justify-between items-center mb-2">
                               <span className="text-sm text-gray-600">Average Progress</span>
-                              <span className="text-sm font-semibold text-gray-900">{Number(analyticsData.averageProgress).toFixed(2)}%</span>
+                              <span className="text-sm font-semibold text-gray-900">{Number(propsAnalyticsData.averageProgress).toFixed(2)}%</span>
                             </div>
                             <div className="w-full bg-gray-200 rounded-full h-2">
                               <div
                                 className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                                style={{ width: `${analyticsData.averageProgress}%` }}
+                                style={{ width: `${propsAnalyticsData.averageProgress}%` }}
                               ></div>
                             </div>
                           </div>
                           <div className="grid grid-cols-2 gap-4 pt-2">
                             <div className="text-center">
                               <p className="text-xs text-gray-500">Monthly Contributions</p>
-                              <p className="text-lg font-bold text-green-600">${analyticsData.totalMonthlyContributions?.toLocaleString() || 0}</p>
+                              <p className="text-lg font-bold text-green-600">${propsAnalyticsData.totalMonthlyContributions?.toLocaleString() || 0}</p>
                             </div>
                             <div className="text-center">
                               <p className="text-xs text-gray-500">Achieved Goals</p>
-                              <p className="text-lg font-bold text-purple-600">{analyticsData.achievedGoals || 0}</p>
+                              <p className="text-lg font-bold text-purple-600">{propsAnalyticsData.achievedGoals || 0}</p>
                             </div>
                           </div>
                         </div>
@@ -246,7 +236,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                           Priority Breakdown
                         </h4>
                         <div className="space-y-3">
-                          {Object.entries(analyticsData.priorityBreakdown || {}).map(([priority, count]) => (
+                          {Object.entries(propsAnalyticsData.priorityBreakdown || {}).map(([priority, count]) => (
                             <div key={priority} className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <div className={`w-3 h-3 rounded-full ${priority === 'high' ? 'bg-red-500' :
@@ -262,13 +252,13 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     </div>
 
                     {/* Category Breakdown */}
-                    {analyticsData.categoryBreakdown && Object.keys(analyticsData.categoryBreakdown).length > 0 && (
+                    {propsAnalyticsData.categoryBreakdown && Object.keys(propsAnalyticsData.categoryBreakdown).length > 0 && (
                       <Card className="p-6">
                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
                           Category Breakdown
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {Object.entries(analyticsData.categoryBreakdown).map(([category, data]) => (
+                          {Object.entries(propsAnalyticsData.categoryBreakdown).map(([category, data]) => (
                             <div key={category} className="bg-gray-50 rounded-lg p-4">
                               <div className="flex items-center justify-between mb-2">
                                 <span className="text-sm font-medium text-gray-900 capitalize">{category}</span>
@@ -297,13 +287,13 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     )}
 
                     {/* Upcoming Target Dates */}
-                    {analyticsData.upcomingTargetDates && analyticsData.upcomingTargetDates.length > 0 && (
+                    {propsAnalyticsData.upcomingTargetDates && propsAnalyticsData.upcomingTargetDates.length > 0 && (
                       <Card className="p-6">
                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
                           Upcoming Target Dates
                         </h4>
                         <div className="space-y-3">
-                          {analyticsData.upcomingTargetDates.map((goal) => (
+                          {propsAnalyticsData.upcomingTargetDates.map((goal) => (
                             <div key={goal.id} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
                               <div className="flex items-center gap-3">
                                 <div>

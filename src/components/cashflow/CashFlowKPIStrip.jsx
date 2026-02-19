@@ -141,7 +141,7 @@ const CashFlowKPIStrip = ({ forecastData, runwayData, financialHealthData }) => 
                         <KPIItem label="Cashflow Status" value={status.label} valueClass={toneClass} />
                         <KPIItem label="Cushion Days" value={runwayDays || "--"} suffix={runwayDays ? "Days" : ""} />
                         <KPIItem label="Next Break Point" value={formatShortDate(nextBreakPointDate || runway.runwayDate || forecastData?.generatedAt)} />
-                        <KPIItem label="Safe to Spend Today" value={formatCurrency(safeToSpendToday)} />
+                        <KPIItem label="Safe to Spend Today" value={formatCurrency(financialHealthData?.safeToSpendToday || financialHealthData?.safeToSpend || 0)} />
                     </div>
                 </CardContent>
             </Card>

@@ -37,7 +37,12 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
 
             if (isIncome) {
                 histInTotal += amt;
-                const merchant = tx.merchant_name || tx.name || tx.description || "Unknown";
+                let rawMerchant = tx.merchant_name || tx.name || tx.description || "Unknown";
+                // Capitalize first letter of each word, ensuring rest is lowercase
+                const merchant = rawMerchant.replace(
+                    /\w\S*/g,
+                    (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()
+                );
                 const key = `${merchant}-${Math.round(amt / 10) * 10}`; // Bucket by merchant and roughly amount
                 if (!incomeStreams.has(key)) {
                     incomeStreams.set(key, { merchant, amount: amt, count: 0, lastDate: d });
@@ -52,7 +57,7 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
 
         // Identify most likely recurring income
         const sortedStreams = Array.from(incomeStreams.values()).sort((a, b) => b.count - a.count);
-        const topIncome = sortedStreams[0] || { merchant: "Direct Deposit", amount: histInTotal / 4, count: 0 };
+        const topIncome = sortedStreams[0] || { merchant: "Direct Deposit", amount: histInTotal / 4, count: 0, lastDate: now };
         // Predict next occurrence (assume bi-weekly if count >= 2, else monthly)
         const nextIncomeDate = topIncome.count >= 2 ? addDays(topIncome.lastDate, 14) : addDays(topIncome.lastDate, 30);
 
@@ -76,16 +81,72 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
             forecastDays = 30;
         }
 
-        // 3. Build Confidence
-        const confidenceLevel = Math.min(98, 70 + (topIncome.count * 10));
+        // 3. Build Confidence - Use backend confidence if available
+        let backendConfidence = 0;
+        const apiPeriod = predictionPeriod === 'day' ? 'daily' : predictionPeriod === 'week' ? 'weekly' : 'monthly';
+        const apiData = apiForecast?.periods?.[apiPeriod]?.forecast;
+
+        if (apiForecast?.periods?.[apiPeriod]?.confidenceLevel) {
+            const conf = apiForecast.periods[apiPeriod].confidenceLevel;
+            // Map string levels to numeric if needed, or use as is
+            backendConfidence = conf === 'high' ? 95 : conf === 'medium' ? 80 : 60;
+        }
+
+        const confidenceLevel = backendConfidence || Math.min(98, 70 + (topIncome.count * 10));
 
         // 4. Narrative Insight
         const dateStr = format(nextIncomeDate, "MMM dd");
         const periodLabel = predictionPeriod === 'day' ? 'for today' : predictionPeriod === 'week' ? 'for this week' : 'for this month';
 
-        const smartInsight = `Based on your ${topIncome.count > 0 ? topIncome.merchant : 'past'} patterns, your next foreseeable income of $${Math.round(topIncome.amount).toLocaleString()} is expected around ${dateStr}. Your forecasted spending ${periodLabel} is $${Math.round(periodSpending).toLocaleString()}.`;
+        // Use backend insight if available
+        let finalInsight = `Based on your ${topIncome.count > 0 ? topIncome.merchant : 'past'} patterns, your next foreseeable income of $${Math.round(topIncome.amount).toLocaleString()} is expected around ${dateStr}. Your forecasted spending ${periodLabel} is $${Math.round(periodSpending).toLocaleString()}.`;
+
+        // if (apiForecast?.periods?.[apiPeriod]?.insights?.length > 0) {
+        //     const firstInsight = apiForecast.periods[apiPeriod].insights[0];
+        //     finalInsight = typeof firstInsight === 'string' 
+        //         ? firstInsight 
+        //         : (firstInsight.description || firstInsight.title || "Insight available");
+        // }
+
+        const smartInsight = finalInsight;
 
         // 5. Chart Projections (period-specific)
+        // If API data is available for the selected period, use it directly
+        if (apiData && Array.isArray(apiData) && apiData.length > 0) {
+            apiData.forEach(point => {
+                let dateLabel = format(new Date(point.date), "M/d");
+                if (predictionPeriod === 'day') {
+                    dateLabel = format(new Date(point.date), "ha");
+                } else if (predictionPeriod === 'week') {
+                    dateLabel = format(new Date(point.date), "EEE");
+                }
+
+                items.push({
+                    date: dateLabel,
+                    value: Math.max(0, point.balance || point.endingBalance),
+                    in: point.income || 0,
+                    out: point.expenses || 0,
+                    isForecast: true
+                });
+            });
+
+            // Update metrics from API data
+            const apiMetrics = apiForecast.periods[apiPeriod].summary || {};
+            return {
+                forecastData: items,
+                metrics: {
+                    inflow: apiMetrics.totalIncome || periodInflow,
+                    outflow: apiMetrics.totalExpenses || periodSpending,
+                    safetyFloor,
+                    recurring,
+                    totalRisk: Math.max(0, (apiMetrics.totalExpenses || periodSpending) - (apiMetrics.totalIncome || periodInflow))
+                },
+                smartInsight,
+                confidenceLevel
+            };
+        }
+
+        // Fallback to client-side calculation if API data is missing
         let projBal = realBalance || 2500;
         const rawEvents = Array.isArray(apiForecast) ? apiForecast : (apiForecast?.forecasts?.base || []);
         const futureEvents = (Array.isArray(rawEvents) ? rawEvents : []).map(tx => ({
@@ -203,9 +264,9 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
                     <div className="bg-gradient-to-br from-indigo-50/80 to-blue-50/50 border border-indigo-100/50 rounded-2xl p-4 transition-all hover:shadow-md">
                         <div className="space-y-0.5">
                             <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">Smart Forecast Insight</span>
+                                <span className="text-[10px] font-black text-indigo-600 capitalize tracking-widest">Smart Forecast Insight</span>
                                 <div className="h-1 w-1 rounded-full bg-indigo-300" />
-                                <span className={`text-[10px] font-black uppercase tracking-widest ${confidenceLevel > 80 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                <span className={`text-[10px] font-black capitalize tracking-widest ${confidenceLevel > 80 ? 'text-emerald-600' : 'text-amber-600'}`}>
                                     {confidenceLevel}% Confidence
                                 </span>
                             </div>
@@ -260,7 +321,7 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
 
                     {/* Recurring Amount Display */}
                     <div className="bg-slate-50/50 rounded-xl border border-slate-100 p-3 flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wide">Recurring Monthly</span>
+                        <span className="text-xs font-bold text-slate-500 capitalize tracking-wide">Recurring Monthly</span>
                         <span className="text-lg font-black text-slate-900">${Math.round(metrics.recurring * 30).toLocaleString()}</span>
                     </div>
                 </CardContent>
@@ -282,10 +343,10 @@ const CustomTooltip = ({ active, payload }) => {
         const data = payload[0].payload;
         return (
             <div className="bg-white/95 backdrop-blur-md p-3 rounded-xl border border-slate-200 shadow-2xl scale-95 transition-all">
-                <p className="text-[10px] font-black text-slate-400 uppercase mb-2 border-b border-slate-100 pb-1">{data.date}</p>
+                <p className="text-[10px] font-black text-slate-400 capitalize mb-2 border-b border-slate-100 pb-1">{data.date}</p>
                 <div className="space-y-1.5">
                     <div className="flex justify-between items-center gap-6">
-                        <span className="text-[11px] font-bold text-slate-500 uppercase">Projected Balance</span>
+                        <span className="text-[11px] font-bold text-slate-500 capitalize">Projected Balance</span>
                         <span className="text-[12px] font-black text-indigo-600">${Math.round(data.value).toLocaleString()}</span>
                     </div>
                     {data.isForecast && (
