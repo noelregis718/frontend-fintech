@@ -24,7 +24,8 @@ const ChatMessage = ({
     speakText,
     userInitial,
     userProfile,
-    handleSendMessage
+    handleSendMessage,
+    isInsufficientCredits
 }) => {
     const isAI = message.sender === 'ai';
     const isUser = message.sender === 'user';
@@ -112,10 +113,14 @@ const ChatMessage = ({
                             {message.isError && (
                                 <div className="flex items-center gap-2 mb-2 pb-2 border-b border-red-100 font-bold text-red-600">
                                     <XCircle className="w-4 h-4" />
-                                    <span>{message.errorCode ? `Error: ${message.errorCode.replace(/_/g, ' ')}` : 'Notice'}</span>
+                                    <span>
+                                        {(isInsufficientCredits || message.errorCode === 'INSUFFICIENT_CREDITS')
+                                            ? 'Insufficient Credits'
+                                            : (message.errorCode ? `Error: ${message.errorCode.replace(/_/g, ' ')}` : 'Notice')}
+                                    </span>
                                 </div>
                             )}
-                            <MarkdownRenderer content={message.message} />
+                            <MarkdownRenderer content={(isInsufficientCredits && message.isError) ? 'You have exhausted your chat credits. Please purchase a credit package to continue.' : message.message} />
                         </div>
                     )}
 
@@ -129,7 +134,15 @@ const ChatMessage = ({
                     {isAI && message.metadata?.suggestedQuestions?.length > 0 && (
                         <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-gray-200/50">
                             {message.metadata.suggestedQuestions.map((q, i) => (
-                                <button key={i} onClick={() => handleSendMessage(q)} className="text-xs bg-white border border-gray-200 text-indigo-600 hover:bg-indigo-50 px-3 py-1.5 rounded-full shadow-sm">
+                                <button
+                                    key={i}
+                                    onClick={() => !isInsufficientCredits && handleSendMessage(q)}
+                                    disabled={isInsufficientCredits}
+                                    className={`text-xs border px-3 py-1.5 rounded-full shadow-sm transition-all ${isInsufficientCredits
+                                        ? 'bg-gray-50 border-gray-200 text-gray-400 cursor-not-allowed opacity-60'
+                                        : 'bg-white border-gray-200 text-indigo-600 hover:bg-indigo-50'
+                                        }`}
+                                >
                                     {q}
                                 </button>
                             ))}

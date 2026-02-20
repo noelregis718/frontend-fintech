@@ -402,9 +402,6 @@ export default function CardDetails() {
                             <CardHeader className="bg-gray-50/50 pb-2">
                                 <div className="flex items-center justify-between">
                                     <CardTitle className="text-[18.5px] font-black tracking-tight text-gray-900">Payment</CardTitle>
-                                    {currentCard.isOverdue && (
-                                        <Badge variant="destructive" className="bg-rose-500 text-white border-0 font-bold tracking-widest text-[9px] px-1.5 py-0">Overdue</Badge>
-                                    )}
                                 </div>
                             </CardHeader>
                             <CardContent className="pt-1 space-y-4">
@@ -517,7 +514,7 @@ export default function CardDetails() {
                                                     <p className="text-[16.5px] font-black tracking-tight text-gray-900">${(card.minPayment || 0).toFixed(2)}</p>
                                                 </td>
                                                 <td className="px-6 py-5 text-right">
-                                                    <p className={`text-[16.5px] font-black tracking-tight ${card.isOverdue ? 'text-rose-600' : 'text-gray-900'}`}>
+                                                    <p className={`text-[16.5px] font-black tracking-tight text-gray-900`}>
                                                         {card.nextDueDate ? new Date(card.nextDueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : 'N/A'}
                                                     </p>
                                                 </td>
@@ -525,11 +522,7 @@ export default function CardDetails() {
                                                     <p className="text-[16.5px] font-black tracking-tight text-gray-900">{card.apr}</p>
                                                 </td>
                                                 <td className="px-6 py-4 text-center">
-                                                    {card.isOverdue ? (
-                                                        <Badge className="bg-rose-100 text-rose-700 hover:bg-rose-100 border-rose-200 font-bold tracking-widest text-[10px] px-2 py-0.5">Overdue</Badge>
-                                                    ) : (
-                                                        <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-emerald-200 font-bold tracking-widest text-[10px] px-2 py-0.5">Current</Badge>
-                                                    )}
+                                                    <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 border-emerald-200 font-bold tracking-widest text-[10px] px-2 py-0.5">Current</Badge>
                                                 </td>
                                             </tr>
                                         ))}

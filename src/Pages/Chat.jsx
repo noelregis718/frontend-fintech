@@ -83,6 +83,7 @@ export default function Chat() {
   const [isStripeModalOpen, setIsStripeModalOpen] = useState(false);
   const [showCreditHistory, setShowCreditHistory] = useState(false);
   const [showLanding, setShowLanding] = useState(true);
+  const [showInsufficientOverlay, setShowInsufficientOverlay] = useState(false);
 
   const fileInputRef = useRef(null);
 
@@ -125,10 +126,17 @@ export default function Chat() {
   // Automatically hide landing page only if there are already messages in the list
   // but let it persist otherwise until user clicks
   useEffect(() => {
-    if (messages.messages && messages.messages.length > 0) {
-      setShowLanding(false);
+    if (credits.creditBalance !== null) {
+      const isExhausted = credits.creditBalance.balance <= 0;
+      if (isExhausted !== messages.isInsufficientCredits) {
+        messages.setIsInsufficientCredits(isExhausted);
+        // Automatically show the overlay when credits first become exhausted
+        if (isExhausted) {
+          setShowInsufficientOverlay(true);
+        }
+      }
     }
-  }, [messages.messages]);
+  }, [credits.creditBalance, messages.isInsufficientCredits, messages.setIsInsufficientCredits]);
 
   const stt = useSpeechRecognition({
     onTranscript: (text) => messages.handleSendMessage(text, true)
@@ -381,6 +389,7 @@ export default function Chat() {
                 userInitial={userInitial}
                 userProfile={userProfile}
                 handleSendMessage={messages.handleSendMessage}
+                isInsufficientCredits={messages.isInsufficientCredits}
               />
 
               {messages.messages.length === 0 && (
@@ -502,11 +511,14 @@ export default function Chat() {
       />
 
       <InsufficientCreditsOverlay
-        isVisible={messages.isInsufficientCredits}
+        isVisible={showInsufficientOverlay}
         message={messages.insufficientCreditsMessage}
         errorCode={messages.insufficientCreditsCode}
-        onClose={() => messages.setIsInsufficientCredits(false)}
-        onPurchaseCredits={() => setShowCreditPackages(true)}
+        onClose={() => setShowInsufficientOverlay(false)}
+        onPurchaseCredits={() => {
+          setShowInsufficientOverlay(false);
+          setShowCreditPackages(true);
+        }}
       />
     </PageWrapper>
   );

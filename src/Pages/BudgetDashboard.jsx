@@ -120,22 +120,44 @@ export default function BudgetDashboard() {
 
       creditAccounts.forEach(acc => {
         const accId = acc.account_id || acc.accountId;
-        const accountLiabilities = liabilities?.credit?.find(l => l.account_id === accId);
+        // Use robust matching (handles string vs number IDs)
+        const accountLiabilities = liabilities?.credit?.find(l => String(l.account_id) === String(accId));
 
-        // Use real liability date or fallback to ensure it shows up if upcoming
-        const dueDate = accountLiabilities?.next_payment_due_date || null;
-        const amount = accountLiabilities?.minimum_payment_amount || 0;
+        // Use real liability date or fallback
+        let dueDate = accountLiabilities?.next_payment_due_date || acc.nextDueDate || null;
 
-        liabilityBills.push({
-          id: `liability_credit_${accId}`,
-          name: 'Credit Card Payment',
-          vendor: acc.name || 'Credit Card',
-          amount: amount,
-          nextDueDate: dueDate,
-          dueDate: dueDate,
-          category: 'loans',
-          source: 'plaid_liabilities'
-        });
+        // If dueDate is null but we have a balance, infer from last statement (usually +25 days)
+        if (!dueDate && accountLiabilities?.last_statement_issue_date && (acc.balances?.current > 0)) {
+          const lastIssue = new Date(accountLiabilities.last_statement_issue_date);
+          const projectedDue = new Date(lastIssue);
+          projectedDue.setDate(lastIssue.getDate() + 25);
+
+          const today = new Date();
+          if (projectedDue < today) {
+            projectedDue.setMonth(projectedDue.getMonth() + 1);
+          }
+          dueDate = projectedDue.toISOString();
+        }
+
+        // Use minimum payment, but fallback to statement balance if min is 0 but balance exists
+        let amount = Number(accountLiabilities?.minimum_payment_amount || 0);
+        if (amount <= 0 && (acc.balances?.current > 0 || acc.balances?.available < acc.balances?.limit)) {
+          amount = Number(accountLiabilities?.last_statement_balance || acc.balances?.current || 0);
+        }
+
+        // Only add if we have a date and non-zero amount
+        if (dueDate && amount > 0) {
+          liabilityBills.push({
+            id: `liability_credit_${accId}`,
+            name: 'Credit Card Payment',
+            vendor: acc.name || 'Credit Card',
+            amount: amount,
+            nextDueDate: dueDate,
+            dueDate: dueDate,
+            category: 'loans',
+            source: 'plaid_liabilities'
+          });
+        }
       });
     }
 
@@ -207,7 +229,6 @@ export default function BudgetDashboard() {
   const budgetProgress = totalBudget > 0 ? (monthlyTotalSpending / totalBudget) * 100 : 0;
 
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
-  const [showPriorityDropdown, setShowPriorityDropdown] = useState(false);
 
   // Calculate Last 7 Days Spending
   const last7DaysSpending = useMemo(() => {
@@ -412,8 +433,6 @@ export default function BudgetDashboard() {
           formatCategoryName={formatCategoryName}
           showCategoryDropdown={showCategoryDropdown}
           setShowCategoryDropdown={setShowCategoryDropdown}
-          showPriorityDropdown={showPriorityDropdown}
-          setShowPriorityDropdown={setShowPriorityDropdown}
         />
       </div>
     </PageWrapper>

@@ -13,16 +13,12 @@ export class PlaidService {
 			// Backend handles all Plaid credentials securely
 			const response = await apiClient.post('/plaid/create-link-token', payload);
 			
-			console.log('✅ PlaidService.createLinkToken - Success:', response.data);
-			
 			return {
 				success: true,
 				data: response.data,
 				message: 'Link token created successfully'
 			};
 		} catch (error) {
-			console.error('❌ PlaidService.createLinkToken - Error:', error.response?.data || error.message);
-			
 			return {
 				success: false,
 				data: null,
@@ -33,13 +29,9 @@ export class PlaidService {
 
 	// Exchange Public Token - Core function for completing bank connection
 	static async exchangePublicToken(payload) {
-		console.log('🚀 PlaidService.exchangePublicToken - Backend proxy only');
-		
 		try {
 			// Backend handles all Plaid credentials securely
 			const response = await apiClient.post('/plaid/exchange-public-token', payload);
-			
-			console.log('✅ PlaidService.exchangePublicToken - Success:', response.data);
 			
 			return {
 				success: true,
@@ -47,8 +39,6 @@ export class PlaidService {
 				message: 'Public token exchanged successfully'
 			};
 		} catch (error) {
-			console.error('❌ PlaidService.exchangePublicToken - Error:', error.response?.data || error.message);
-			
 			return {
 				success: false,
 				data: null,
@@ -165,8 +155,6 @@ export class PlaidService {
 				setStoredCursor(plaidItemId, nextCursor);
 			}
 			
-			console.log('✅ PlaidService.syncItemTransactions - Success:', response.data);
-			
 			return {
 				success: true,
 				data: response.data,
@@ -196,8 +184,6 @@ export class PlaidService {
 					message: responseData.message || 'Transactions synced successfully (non-200 response)'
 				};
 			}
-			
-			console.error('❌ PlaidService.syncItemTransactions - Error:', responseData || error.message);
 			
 			return {
 				success: false,
@@ -286,21 +272,14 @@ export class PlaidService {
 
 	// Get Status and Health Information for a Connected Bank Account - Backend proxy only
 	static async getItemStatus(plaidItemId) {
-		console.log('🚀 PlaidService.getItemStatus - Backend proxy only');
-		
 		try {
 			const response = await apiClient.get(`/plaid/items/${plaidItemId}/status`);
-			
-			console.log('✅ PlaidService.getItemStatus - Success:', response.data);
-			
 			return {
 				success: true,
 				data: response.data,
 				message: 'Account status fetched successfully'
 			};
 		} catch (error) {
-			console.error('❌ PlaidService.getItemStatus - Error:', error.response?.data || error.message);
-			
 			return {
 				success: false,
 				data: null,
@@ -311,21 +290,14 @@ export class PlaidService {
 
 	// Disconnect and Remove a Bank Account Connection - Backend proxy only
 	static async removeItem(plaidItemId) {
-		console.log('🚀 PlaidService.removeItem - Backend proxy only');
-		
 		try {
 			const response = await apiClient.delete(`/plaid/items/${plaidItemId}`);
-			
-			console.log('✅ PlaidService.removeItem - Success:', response.data);
-			
 			return {
 				success: true,
 				data: response.data,
 				message: 'Bank account disconnected successfully'
 			};
 		} catch (error) {
-			console.error('❌ PlaidService.removeItem - Error:', error.response?.data || error.message);
-			
 			return {
 				success: false,
 				data: null,

@@ -11,13 +11,19 @@ import {
     DialogClose,
 } from '../../ui/dialog';
 import { Button } from '../../ui/button';
+import KycModal from '../KycModal';
+import MortgageLiabilitiesModal from '../MortgageLiabilitiesModal';
+import RecurringTransactionsModal from '../RecurringTransactionsModal';
+import InstitutionSearchModal from '../../plaid/InstitutionSearchModal';
 
 const UserModals = ({
     security,
     kyc,
     financial,
     isActivityModalOpen,
-    setIsActivityModalOpen
+    setIsActivityModalOpen,
+    // Add missing props
+    isInstitutionSearchOpen, setIsInstitutionSearchOpen
 }) => {
     const {
         isPasswordResetOpen, setIsPasswordResetOpen,
@@ -260,12 +266,9 @@ const UserModals = ({
                         </p>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setShowBankConnectionModal(false)}>Cancel</Button>
+                        <Button variant="outline" onClick={() => financial.setShowBankConnectionModal(false)}>Cancel</Button>
                         <Button
-                            onClick={() => {
-                                setShowBankConnectionModal(false);
-                                setShouldOpenPlaid(true);
-                            }}
+                            onClick={financial.handleConfirmBank}
                             className="bg-gradient-to-r from-purple-600 to-purple-800 text-white"
                         >
                             Confirm & Connect
@@ -273,6 +276,39 @@ const UserModals = ({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            {/* Consolidated Additional Modals */}
+            <KycModal
+                isOpen={isKycFormOpen}
+                onOpenChange={(open) => setIsKycFormOpen(open)}
+                kycStatus={kyc.kycStatus}
+                kycFormData={kycFormData}
+                updateKycForm={kyc.updateKycForm}
+                handleKycIdTypeChange={kyc.handleKycIdTypeChange}
+                handleKycSubmit={handleKycSubmit}
+                kycSubmitting={kycSubmitting}
+            />
+
+            <MortgageLiabilitiesModal
+                isOpen={showMortgageModal}
+                onClose={() => setShowMortgageModal(false)}
+                mortgageData={mortgageData}
+                mortgageLoading={mortgageLoading}
+                fetchMortgageData={fetchMortgageData}
+            />
+
+            <RecurringTransactionsModal
+                isOpen={showRecurringModal}
+                onClose={() => setShowRecurringModal(false)}
+                recurringData={recurringData}
+                recurringLoading={recurringLoading}
+                fetchRecurringData={fetchRecurringData}
+            />
+
+            <InstitutionSearchModal
+                isOpen={isInstitutionSearchOpen}
+                onClose={() => setIsInstitutionSearchOpen(false)}
+            />
         </>
     );
 };

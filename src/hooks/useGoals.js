@@ -5,9 +5,15 @@ import { SavingsGoalService } from '../services/api/savingsGoalService';
 
 export function useGoals(initialParams = {}, isAuthenticated = false) {
 	const [params, setParams] = useState({ ...initialParams });
+	const [accessDenied, setAccessDenied] = useState(false);
 	
 	const { data, loading, error, execute } = useApi(
 		async () => {
+			if (accessDenied) {
+				console.log('🚫 useGoals - Access persistent forbidden. Skipping fetch.');
+				return { data: { success: true, data: [] } };
+			}
+
 			console.log('🔄 useGoals - Fetching goals with params:', params);
 			try {
 				const response = await SavingsGoalService.getGoals(params);
@@ -29,15 +35,16 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 			} catch (err) {
 				// Swallow 403 errors (forbidden/no access) and return empty to prevent UI noise
 				if (err.response && err.response.status === 403) {
-					console.warn('⚠️ useGoals - 403 Forbidden. Returning empty goals list.');
+					console.warn('⚠️ useGoals - 403 Forbidden. Setting accessDenied to true.');
+					setAccessDenied(true);
 					return { data: { success: true, data: [] } };
 				}
 				throw err;
 			}
 		},
-		[params, isAuthenticated],
+		[params, isAuthenticated, accessDenied],
 		{ 
-			immediate: isAuthenticated, 
+			immediate: isAuthenticated && !accessDenied, 
 			cacheKey: `goals:${JSON.stringify(params)}`, 
 			cacheTtlMs: 60_000
 		}

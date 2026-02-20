@@ -24,9 +24,9 @@ const ChatMessageList = ({
     speakText,
     userInitial,
     userProfile,
-    handleSendMessage
+    handleSendMessage,
+    isInsufficientCredits
 }) => {
-    const scrollRef = useRef(null);
     const bottomRef = useRef(null);
 
     useEffect(() => {
@@ -36,7 +36,7 @@ const ChatMessageList = ({
     }, [messages, isLoading]);
 
     return (
-        <ScrollArea ref={scrollRef} className="flex-1 w-full px-3 overflow-x-hidden">
+        <ScrollArea className="flex-1 w-full px-3 overflow-x-hidden">
             <div className="flex flex-col gap-8 pt-6 pb-2">
                 <AnimatePresence initial={false}>
                     {messages.map((message, index) => (
@@ -62,6 +62,7 @@ const ChatMessageList = ({
                                 userInitial={userInitial}
                                 userProfile={userProfile}
                                 handleSendMessage={handleSendMessage}
+                                isInsufficientCredits={isInsufficientCredits}
                             />
                             {index === messages.length - 1 && (
                                 <div className="border-t border-slate-100/60 w-full mt-4" />

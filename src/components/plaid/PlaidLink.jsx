@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, forwardRef } from 'react';
+import React, { useCallback, useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import { usePlaidLink } from 'react-plaid-link';
 import { PlaidService } from '../../services/api/plaidService';
 import { getDefaultLinkTokenPayload } from '../../config/plaid';
@@ -292,6 +292,12 @@ const PlaidLink = forwardRef(({ onSuccess, onExit, onError, className = '', butt
 			}
 		}, 1000);
 	};
+
+	useImperativeHandle(ref, () => ({
+		handleOpen: () => {
+			handleClick();
+		}
+	}));
 
 	const handleClick = async () => {
 		// Prevent multiple clicks while processing

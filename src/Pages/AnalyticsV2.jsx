@@ -5,7 +5,7 @@ import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
-// import { useGoals } from "../hooks/useGoals";
+import { useGoals } from "../hooks/useGoals";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import PageWrapper from "../components/layout/PageWrapper";
 import { AnalyticsService } from "../services/api/analyticsService";
@@ -19,6 +19,7 @@ import NotificationsPanel from "../components/dashboard/NotificationsPanel";
 import AnalysisDetailView from "../components/analytics/V2/AnalysisDetailView";
 import InsightsOverviewDetailView from "../components/analytics/V2/InsightsOverviewDetailView";
 import CreditHealthDetailView from "../components/analytics/V2/CreditHealthDetailView";
+import NetWorthDetailView from "../components/analytics/V2/NetWorthDetailView";
 import { SmartCashFlowForecast } from "../components/cashflow/forecast/SmartCashFlowForecast";
 
 
@@ -85,6 +86,8 @@ export default function AnalyticsV2() {
   const [insightsSummary, setInsightsSummary] = useState(null);
   const [creditHealthResult, setCreditHealthResult] = useState(null);
   const [isCreditHealthLoading, setIsCreditHealthLoading] = useState(false);
+  const [netWorthResult, setNetWorthResult] = useState(null);
+  const [isNetWorthLoading, setIsNetWorthLoading] = useState(false);
 
   // --- Metric Detail States ---
   const [weeklyInsightsData, setWeeklyInsightsData] = useState(null);
@@ -321,8 +324,7 @@ export default function AnalyticsV2() {
 
 
 
-  // const { goals } = useGoals({}, isAuthenticated);
-  const goals = []; // Disabled per user request
+  const { goals } = useGoals({}, isAuthenticated);
 
   const forecastData = rawForecastData;
   const loading = (contextLoading && !spending) || (authLoading && !isAuthenticated);
@@ -421,10 +423,11 @@ export default function AnalyticsV2() {
           netFlow: analyticsSummary.trends.netCashFlow?.map(v => ({ value: v.value })) || [],
           savingsRate: analyticsSummary.trends.savingsRate?.map(v => ({ value: v.value })) || [],
           budget: analyticsSummary.trends.budgetStatus?.map(v => ({ value: v.value })) || [],
-          refunds: analyticsSummary.trends.refunds?.map(v => ({ value: v.value })) || []
+          refunds: analyticsSummary.trends.refunds?.map(v => ({ value: v.value })) || [],
+          wealthVelocity: analyticsSummary.trends.wealthVelocity?.map(v => ({ value: v.value })) || []
         };
       }
-      return { netFlow: [], savingsRate: [], budget: [], refunds: [] };
+      return { netFlow: [], savingsRate: [], budget: [], refunds: [], wealthVelocity: [] };
     };
 
     return {
@@ -496,6 +499,31 @@ export default function AnalyticsV2() {
             >
               {isCreditHealthLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Credit Health Plan"}
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex gap-2 text-gray-700 bg-white border-gray-200 hover:bg-gray-50 active:scale-95 transition-all"
+              disabled={isNetWorthLoading}
+              onClick={async () => {
+                setActiveModalType('netWorth');
+                setIsNotificationModalOpen(true);
+                if (!netWorthResult) {
+                  setIsNetWorthLoading(true);
+                  try {
+                    const res = await AnalyticsService.getNetWorth({ includeHistory: true, months: 12 });
+                    if (res.data?.success) {
+                      setNetWorthResult(res.data.data);
+                    }
+                  } catch (err) {
+                    console.error("Failed to fetch net worth:", err);
+                  } finally {
+                    setIsNetWorthLoading(false);
+                  }
+                }
+              }}
+            >
+              {isNetWorthLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Net Worth Analysis"}
+            </Button>
           </div>
         </div>
 
@@ -561,8 +589,8 @@ export default function AnalyticsV2() {
                             }
                             subValue="Income vs Expense Spikes"
                             color="#8b5cf6"
-                            trend={Number(financialMetrics.trends?.netFlow?.[financialMetrics.trends.netFlow.length - 1]?.value || 0)}
-                            chartData={financialMetrics.trends?.netFlow}
+                            trend={Number(financialMetrics.trends?.wealthVelocity?.[financialMetrics.trends.wealthVelocity.length - 1]?.value || 0)}
+                            chartData={financialMetrics.trends?.wealthVelocity}
                             chartColor="#8b5cf6"
                             className="min-h-[130px] p-6 pb-3"
                             loading={isInitialLoading}
@@ -687,6 +715,11 @@ export default function AnalyticsV2() {
             {activeModalType === 'creditHealth' ? (
               <CreditHealthDetailView
                 data={creditHealthResult}
+                onClose={() => setIsNotificationModalOpen(false)}
+              />
+            ) : activeModalType === 'netWorth' ? (
+              <NetWorthDetailView
+                data={netWorthResult}
                 onClose={() => setIsNotificationModalOpen(false)}
               />
             ) : activeModalType === 'analysis' ? (

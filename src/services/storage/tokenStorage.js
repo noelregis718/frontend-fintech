@@ -12,30 +12,13 @@ export function getToken() {
 	              localStorage.getItem('authToken') ||
 	              sessionStorage.getItem('authToken');
 	
-	// Only log when token is missing to reduce console spam
-	if (!token) {
-		console.log('🔍 Token retrieval attempt:', {
-			ankfin_token_localStorage: localStorage.getItem(TOKEN_KEY) ? 'Found' : 'Not found',
-			ankfin_token_sessionStorage: sessionStorage.getItem(TOKEN_KEY) ? 'Found' : 'Not found',
-			token_localStorage: localStorage.getItem('token') ? 'Found' : 'Not found',
-			token_sessionStorage: sessionStorage.getItem('token') ? 'Found' : 'Not found',
-			authToken_localStorage: localStorage.getItem('authToken') ? 'Found' : 'Not found',
-			authToken_sessionStorage: sessionStorage.getItem('authToken') ? 'Found' : 'Not found',
-			finalToken: 'Not found'
-		});
-	}
+	// Redundant retrieval logging removed.
 	
 	return token;
 }
 
 export function setToken(token) {
-	console.log('💾 Storing access token:', {
-		token: token ? `${token.substring(0, 20)}...` : 'null',
-		length: token?.length || 0,
-		key: TOKEN_KEY
-	});
 	localStorage.setItem(TOKEN_KEY, token);
-	console.log('✅ Access token stored successfully');
 }
 
 export function removeToken() {
@@ -67,16 +50,8 @@ export function getRefreshToken() {
 }
 
 export function setRefreshToken(token) {
-	if (!token) {
-		console.warn('⚠️ Attempted to store null/undefined refresh token. Clearing in-memory copy.');
-		inMemoryRefreshToken = null;
-		sessionStorage.removeItem(SESSION_REFRESH_TOKEN_KEY);
-		return;
-	}
-
 	inMemoryRefreshToken = token;
 	sessionStorage.setItem(SESSION_REFRESH_TOKEN_KEY, token);
-	console.log('💾 Refresh token stored in memory and sessionStorage (cleared on tab close).');
 }
 
 export function removeRefreshToken() {
@@ -143,9 +118,6 @@ export function getTokenExpiration(token) {
 	}
 }
 
-/**
- * Clear all authentication tokens
- */
 export function clearAllTokens() {
 	removeToken();
 	removeRefreshToken();
@@ -157,8 +129,6 @@ export function clearAllTokens() {
 	sessionStorage.removeItem('authToken');
 	localStorage.removeItem(REFRESH_TOKEN_KEY);
 	sessionStorage.removeItem(SESSION_REFRESH_TOKEN_KEY);
-	
-	console.log('🧹 All authentication tokens cleared');
 }
 
 

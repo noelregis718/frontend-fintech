@@ -10,9 +10,6 @@ import { Button } from '../components/ui/button';
 import PageWrapper from '../components/layout/PageWrapper';
 
 // User Sub-components
-import KycModal from '../components/user/KycModal';
-import MortgageLiabilitiesModal from '../components/user/MortgageLiabilitiesModal';
-import RecurringTransactionsModal from '../components/user/RecurringTransactionsModal';
 import ProfileSettingsSection from '../components/user/ProfileSettingsSection';
 import SecuritySection from '../components/user/SecuritySection';
 import BankAccountsSection from '../components/user/BankAccountsSection';
@@ -35,7 +32,6 @@ import { useUserFinancial } from '../hooks/user/useUserFinancial';
 
 // Plaid
 import PlaidLink from '../components/plaid/PlaidLink';
-import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
 
 // Constants
 import {
@@ -145,23 +141,15 @@ export default function User() {
     refetchAllFinancialData,
     handlePlaidSuccess,
     handlePlaidError,
-    isInstitutionSearchOpen, setIsInstitutionSearchOpen,
-    showBankConnectionModal, setShowBankConnectionModal,
-    shouldOpenPlaid, setShouldOpenPlaid,
     plaidLinkRef,
-    showMortgageModal, setShowMortgageModal,
-    showRecurringModal, setShowRecurringModal,
-    mortgageData,
-    recurringData,
-    mortgageLoading,
-    recurringLoading,
+    isInstitutionSearchOpen, setIsInstitutionSearchOpen,
+    fetchMortgageData,
+    fetchRecurringData,
     memoryEnabled,
     memoryLoading,
     isClearingMemory,
     handleToggleMemory,
-    loadMemorySettings,
-    fetchMortgageData,
-    fetchRecurringData
+    loadMemorySettings
   } = financial;
 
   // Initialize data
@@ -180,18 +168,11 @@ export default function User() {
     }
   }, [isAuthenticated, loading, loadUserProfile, loadKYCStatus, loadMemorySettings, load2FAStatus]);
 
-  // Auto-trigger PlaidLink when user confirms
-  useEffect(() => {
-    if (shouldOpenPlaid) {
-      const timer = setTimeout(() => {
-        const plaidButton = plaidLinkRef.current?.querySelector('button');
-        if (plaidButton) {
-          plaidButton.click();
-        }
-      }, 100);
-      return () => clearTimeout(timer);
-    }
-  }, [shouldOpenPlaid]);
+  // Auto-trigger PlaidLink when user confirms bank connection
+  const handleBankConfirm = () => {
+    financial.setShowBankConnectionModal(false);
+    plaidLinkRef.current?.handleOpen();
+  };
 
   // Reset blur when panel changes
   useEffect(() => {
@@ -201,16 +182,8 @@ export default function User() {
   }, [openPanel]);
 
   const handleLogout = async () => {
-    if (!logout) {
-      navigate('/');
-      return;
-    }
-    try {
-      await logout();
-      navigate('/');
-    } catch (e) {
-      navigate('/');
-    }
+    if (logout) await logout();
+    navigate('/');
   };
 
   const handleCameraClick = () => {
@@ -389,41 +362,14 @@ export default function User() {
         <UserModals
           security={security}
           kyc={kyc}
-          financial={financial}
+          financial={{
+            ...financial,
+            handleConfirmBank: handleBankConfirm
+          }}
           isActivityModalOpen={isActivityModalOpen}
           setIsActivityModalOpen={setIsActivityModalOpen}
-        />
-
-        <KycModal
-          isOpen={kyc.isKycFormOpen}
-          onOpenChange={(open) => kyc.setIsKycFormOpen(open)}
-          kycStatus={kycStatus}
-          kycFormData={kycFormData}
-          updateKycForm={kyc.updateKycForm}
-          handleKycIdTypeChange={kyc.handleKycIdTypeChange}
-          handleKycSubmit={handleKycSubmit}
-          kycSubmitting={kyc.kycSubmitting}
-        />
-
-        <MortgageLiabilitiesModal
-          isOpen={showMortgageModal}
-          onClose={() => setShowMortgageModal(false)}
-          mortgageData={mortgageData}
-          mortgageLoading={mortgageLoading}
-          fetchMortgageData={fetchMortgageData}
-        />
-
-        <RecurringTransactionsModal
-          isOpen={showRecurringModal}
-          onClose={() => setShowRecurringModal(false)}
-          recurringData={recurringData}
-          recurringLoading={recurringLoading}
-          fetchRecurringData={fetchRecurringData}
-        />
-
-        <InstitutionSearchModal
-          isOpen={isInstitutionSearchOpen}
-          onClose={() => setIsInstitutionSearchOpen(false)}
+          isInstitutionSearchOpen={financial.isInstitutionSearchOpen}
+          setIsInstitutionSearchOpen={financial.setIsInstitutionSearchOpen}
         />
 
         {/* Hidden inputs & background elements */}

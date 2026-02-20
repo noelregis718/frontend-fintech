@@ -8,7 +8,7 @@ import {
     YAxis,
     Tooltip
 } from "recharts";
-import { format, addDays } from "date-fns";
+import { format, addDays, addHours } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "../../ui/card";
 import { TrendingUp, AlertCircle, Info, Calendar, ChevronDown } from "lucide-react";
 
@@ -24,26 +24,35 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
         const items = [];
         const now = new Date();
         const thirtyDaysAgo = addDays(now, -30);
+        const ninetyDaysAgo = addDays(now, -90);
+        const monthGroups = [
+            { start: now, end: addDays(now, -30) },
+            { start: addDays(now, -31), end: addDays(now, -60) },
+            { start: addDays(now, -61), end: addDays(now, -90) }
+        ];
 
         // 1. Improved Income & Spending Detection
         let incomeStreams = new Map();
+        let expenseStreams = new Map(); // For identifying recurring expenses across 3 months
         let histInTotal = 0, histOutTotal = 0;
+
         transactions?.forEach(tx => {
             const d = new Date(tx.date || tx.createdAt || tx.posted_at);
-            if (isNaN(d.getTime()) || d < thirtyDaysAgo) return;
+            if (isNaN(d.getTime()) || d < ninetyDaysAgo) return;
 
             const amt = Math.abs(Number(tx.amount || 0));
             const isIncome = tx.amount < 0 || tx.type === 'credit' || tx.category === 'Income';
 
+            let rawMerchant = tx.merchant_name || tx.name || tx.description || "Unknown";
+            // Capitalize first letter of each word
+            const merchant = rawMerchant.replace(
+                /\w\S*/g,
+                (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()
+            );
+
             if (isIncome) {
-                histInTotal += amt;
-                let rawMerchant = tx.merchant_name || tx.name || tx.description || "Unknown";
-                // Capitalize first letter of each word, ensuring rest is lowercase
-                const merchant = rawMerchant.replace(
-                    /\w\S*/g,
-                    (txt) => txt.charAt(0).toUpperCase() + txt.substring(1).toLowerCase()
-                );
-                const key = `${merchant}-${Math.round(amt / 10) * 10}`; // Bucket by merchant and roughly amount
+                if (d >= thirtyDaysAgo) histInTotal += amt;
+                const key = `${merchant}-${Math.round(amt / 10) * 10}`;
                 if (!incomeStreams.has(key)) {
                     incomeStreams.set(key, { merchant, amount: amt, count: 0, lastDate: d });
                 }
@@ -51,7 +60,30 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
                 stream.count++;
                 if (d > stream.lastDate) stream.lastDate = d;
             } else {
-                histOutTotal += amt;
+                if (d >= thirtyDaysAgo) histOutTotal += amt;
+
+                // Track expenses for 3-month recurring logic
+                const key = `${merchant}-${Math.round(amt / 10) * 10}`;
+                if (!expenseStreams.has(key)) {
+                    expenseStreams.set(key, { merchant, amount: amt, months: new Set() });
+                }
+                const stream = expenseStreams.get(key);
+
+                // Identify which month group this transaction belongs to
+                monthGroups.forEach((group, idx) => {
+                    if (d <= group.start && d >= group.end) {
+                        stream.months.add(idx);
+                    }
+                });
+            }
+        });
+
+        // Calculate accurate recurring total
+        let recurringTotal = 0;
+        expenseStreams.forEach(stream => {
+            // If it appears in all 3 month buckets, count it as recurring
+            if (stream.months.size >= 3) {
+                recurringTotal += stream.amount;
             }
         });
 
@@ -64,7 +96,7 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
         const dailyInflow = histInTotal / 30;
         const dailyOutflow = histOutTotal / 30;
         const safetyFloor = (realBalance || 2500) * 0.05;
-        const recurring = dailyOutflow * 0.45;
+        const recurring = recurringTotal; // Use the 3-month pattern-matched sum
 
         // 2. Period-specific Spending Forecast
         let periodSpending = dailyOutflow;
@@ -122,7 +154,7 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
                 }
 
                 items.push({
-                    date: dateLabel,
+                    date: point.date, // Use ISO string as unique key
                     value: Math.max(0, point.balance || point.endingBalance),
                     in: point.income || 0,
                     out: point.expenses || 0,
@@ -155,8 +187,9 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
             isCredit: tx.amount < 0 || tx.type === 'credit' || tx.category === 'Income'
         }));
 
-        for (let i = 1; i <= forecastDays; i++) {
-            const targetDate = addDays(now, i);
+        const totalSteps = predictionPeriod === 'day' ? 24 : forecastDays;
+        for (let i = 1; i <= totalSteps; i++) {
+            const targetDate = predictionPeriod === 'day' ? addHours(now, i) : addDays(now, i);
             const dayEvents = futureEvents.filter(e => e.date.toDateString() === targetDate.toDateString());
             let pIn = 0, pOut = 0;
             dayEvents.forEach(e => { if (e.isCredit) pIn += e.amount; else pOut += e.amount; });
@@ -171,7 +204,7 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
             }
 
             items.push({
-                date: dateLabel,
+                date: targetDate.toISOString(), // Use ISO string as unique key
                 value: Math.max(0, projBal),
                 in: pIn,
                 out: pOut,
@@ -193,26 +226,23 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
         };
     }, [transactions, apiForecast, realBalance, predictionPeriod]);
 
+    const formatXAxis = (tickItem) => {
+        const date = new Date(tickItem);
+        return format(date, "d/M");
+    };
+
     const xTicks = useMemo(() => {
         if (!forecastData || forecastData.length === 0) return [];
 
-        if (predictionPeriod === 'day') {
-            // Show all hours for single day
-            return forecastData.map(d => d.date);
-        } else if (predictionPeriod === 'week') {
-            // Show all 7 days
-            return forecastData.map(d => d.date);
-        } else {
-            // Month: show every 7 days
-            return [
-                forecastData[0]?.date,
-                forecastData[6]?.date,
-                forecastData[13]?.date,
-                forecastData[20]?.date,
-                forecastData[29]?.date
-            ].filter(Boolean);
-        }
-    }, [forecastData, predictionPeriod]);
+        if (forecastData.length <= 4) return forecastData.map(d => d.date);
+
+        return [
+            forecastData[0].date,
+            forecastData[Math.floor(forecastData.length / 3)].date,
+            forecastData[Math.floor((forecastData.length / 3) * 2)].date,
+            forecastData[forecastData.length - 1].date
+        ];
+    }, [forecastData]);
 
     const maxValue = useMemo(() => {
         const vals = forecastData.map(d => d.value);
@@ -220,20 +250,39 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
     }, [forecastData]);
 
     return (
-        <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl overflow-hidden">
+        <div className="relative rounded-xl h-full bg-white border border-slate-200 shadow-xl overflow-hidden">
             <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
                 <CardHeader className="p-4 pb-2">
-                    <div className="flex items-center justify-between">
-                        <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">
-                            Smart Financial Forecast
-                        </CardTitle>
+                    <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">
+                        Smart Financial Forecast
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-2 px-4 pb-4 flex-1 flex flex-col gap-4">
 
+                    {/* Narrative Insight Section */}
+                    <div className="bg-gradient-to-br from-indigo-50/80 to-blue-50/50 border border-indigo-100/50 rounded-xl p-4 transition-all hover:shadow-md">
+                        <div className="space-y-0.5">
+                            <div className="flex items-center justify-between">
+                                <span className="text-[13px] font-bold text-indigo-950">Smart Forecast Insight</span>
+                                <span className={`text-[13px] font-bold ${confidenceLevel > 80 ? 'text-emerald-600' : 'text-amber-600'}`}>
+                                    {confidenceLevel}% Confidence
+                                </span>
+                            </div>
+                            <p className="text-[13px] text-indigo-950 font-semibold leading-relaxed">
+                                {smartInsight}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Timeframe Selector above the graph */}
+                    <div className="flex justify-end -mb-2 z-20 relative">
                         <div className="relative">
                             <button
                                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                                className="px-4 py-1.5 text-xs font-bold uppercase bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-lg text-indigo-700 hover:from-indigo-100 hover:to-blue-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all shadow-sm"
+                                className="px-3 py-1.5 text-xs font-bold bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all shadow-sm flex items-center gap-1.5"
                             >
-                                {predictionPeriod}
+                                {predictionPeriod.charAt(0).toUpperCase() + predictionPeriod.slice(1)}
+                                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
                             </button>
 
                             {isDropdownOpen && (
@@ -245,41 +294,23 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
                                                 setPredictionPeriod(period);
                                                 setIsDropdownOpen(false);
                                             }}
-                                            className={`w-full px-4 py-2 text-left text-xs font-bold uppercase transition-all ${predictionPeriod === period
+                                            className={`w-full px-4 py-2 text-left text-xs font-bold transition-all ${predictionPeriod === period
                                                 ? 'bg-indigo-50 text-indigo-700'
                                                 : 'text-slate-600 hover:bg-slate-50'
                                                 }`}
                                         >
-                                            {period}
+                                            {period.charAt(0).toUpperCase() + period.slice(1)}
                                         </button>
                                     ))}
                                 </div>
                             )}
                         </div>
                     </div>
-                </CardHeader>
-                <CardContent className="pt-2 px-4 pb-4 flex-1 flex flex-col gap-4">
-
-                    {/* Narrative Insight Section */}
-                    <div className="bg-gradient-to-br from-indigo-50/80 to-blue-50/50 border border-indigo-100/50 rounded-2xl p-4 transition-all hover:shadow-md">
-                        <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                                <span className="text-[10px] font-black text-indigo-600 capitalize tracking-widest">Smart Forecast Insight</span>
-                                <div className="h-1 w-1 rounded-full bg-indigo-300" />
-                                <span className={`text-[10px] font-black capitalize tracking-widest ${confidenceLevel > 80 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                                    {confidenceLevel}% Confidence
-                                </span>
-                            </div>
-                            <p className="text-[13px] text-indigo-950 font-semibold leading-relaxed">
-                                {smartInsight}
-                            </p>
-                        </div>
-                    </div>
 
                     {/* Forecast Chart Container */}
-                    <div className="relative h-[180px] w-full bg-slate-50/50 rounded-[20px] border border-slate-100 p-3">
+                    <div className="relative h-[180px] w-full bg-slate-50 rounded-xl border border-slate-200 p-3">
                         <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                            <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
                                 <defs>
                                     <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.2} />
@@ -290,20 +321,22 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
                                 <XAxis
                                     dataKey="date"
                                     ticks={xTicks}
-                                    axisLine={false}
-                                    tickLine={false}
+                                    tickFormatter={formatXAxis}
+                                    axisLine={{ stroke: '#e2e8f0', strokeWidth: 1 }}
+                                    tickLine={{ stroke: '#e2e8f0' }}
                                     stroke="#94a3b8"
                                     tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
                                     tickMargin={12}
                                 />
                                 <YAxis
                                     domain={[0, 'auto']}
-                                    axisLine={false}
-                                    tickLine={false}
+                                    tickCount={8}
+                                    axisLine={{ stroke: '#e2e8f0', strokeWidth: 1 }}
+                                    tickLine={{ stroke: '#e2e8f0' }}
                                     stroke="#94a3b8"
                                     tick={{ fill: '#64748b', fontSize: 10, fontWeight: 700 }}
                                     tickFormatter={(val) => `$${Math.round(val).toLocaleString()}`}
-                                    width={45}
+                                    width={55}
                                 />
                                 <Tooltip content={<CustomTooltip />} />
                                 <Area
@@ -320,8 +353,8 @@ export const SmartCashFlowForecast = ({ transactions, apiForecast, realBalance }
                     </div>
 
                     {/* Recurring Amount Display */}
-                    <div className="bg-slate-50/50 rounded-xl border border-slate-100 p-3 flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-500 capitalize tracking-wide">Recurring Monthly</span>
+                    <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 flex items-center justify-between">
+                        <span className="text-[12px] font-black text-[#64748b] tracking-tighter">Recurring Monthly</span>
                         <span className="text-lg font-black text-slate-900">${Math.round(metrics.recurring * 30).toLocaleString()}</span>
                     </div>
                 </CardContent>
@@ -343,14 +376,16 @@ const CustomTooltip = ({ active, payload }) => {
         const data = payload[0].payload;
         return (
             <div className="bg-white/95 backdrop-blur-md p-3 rounded-xl border border-slate-200 shadow-2xl scale-95 transition-all">
-                <p className="text-[10px] font-black text-slate-400 capitalize mb-2 border-b border-slate-100 pb-1">{data.date}</p>
+                <p className="text-[10px] font-black text-slate-400 capitalize mb-2 border-b border-slate-100 pb-1">
+                    {format(new Date(data.date), "MMM dd, ha")}
+                </p>
                 <div className="space-y-1.5">
                     <div className="flex justify-between items-center gap-6">
                         <span className="text-[11px] font-bold text-slate-500 capitalize">Projected Balance</span>
                         <span className="text-[12px] font-black text-indigo-600">${Math.round(data.value).toLocaleString()}</span>
                     </div>
                     {data.isForecast && (
-                        <div className="flex items-center gap-1.5 text-[9px] font-black text-emerald-600 uppercase italic">
+                        <div className="flex items-center gap-1.5 text-[9px] font-black text-emerald-600 italic">
                             <TrendingUp className="w-3 h-3" />
                             Reliable Projection
                         </div>

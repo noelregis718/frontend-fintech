@@ -1,0 +1,25 @@
+{
+    "short_name": "AnkFin",
+    "name": "AnkFin - Personal CFO",
+    "icons": [
+        {
+            "src": "/456.jpg",
+            "sizes": "64x64 32x32 24x24 16x16",
+            "type": "image/jpeg"
+        },
+        {
+            "src": "/ankfin-logo.png",
+            "type": "image/png",
+            "sizes": "192x192"
+        },
+        {
+            "src": "/ankfin-logo.png",
+            "type": "image/png",
+            "sizes": "512x512"
+        }
+    ],
+    "start_url": ".",
+    "display": "standalone",
+    "theme_color": "#7C3AED",
+    "background_color": "#ffffff"
+}

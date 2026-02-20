@@ -65,13 +65,5 @@ const renderApp = () => {
   );
 };
 
-// Initialize MSW for development
-if (process.env.NODE_ENV === 'development' && process.env.REACT_APP_MSW === 'true') {
-  import('./mocks/browser').then(() => {
-    console.log('🚀 Starting AnkFin with MSW enabled for development');
-    renderApp();
-  });
-} else {
-  console.log('🚀 Starting AnkFin with real backend API:', process.env.REACT_APP_API_URL);
-  renderApp();
-}
+console.log('🚀 Starting AnkFin with real backend API:', process.env.REACT_APP_API_URL || 'https://ankfin.com/api/');
+renderApp();

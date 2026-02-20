@@ -40,6 +40,18 @@ export const useChatMessages = ({
     const toSend = (overrideText ?? "").trim() || "";
     if (!toSend) return;
 
+    if (isInsufficientCredits) {
+      setMessages(prev => [...prev, {
+        id: Date.now().toString(),
+        message: 'You have exhausted your chat credits. Please purchase a credit package to continue.',
+        sender: 'ai',
+        createdAt: new Date().toISOString(),
+        isError: true,
+        errorCode: 'INSUFFICIENT_CREDITS'
+      }]);
+      return;
+    }
+
     const inputMethod = isVoiceInput ? 'voice' : 'text';
     setLastInputMethod(inputMethod);
 
@@ -136,15 +148,25 @@ export const useChatMessages = ({
       // Handle Normalized Error Response (success: false)
       if (!response.success) {
         console.warn('❌ useChatMessages - Normalized Error Response:', response);
+        
+        // Extract error code and status
         const errorCode = response.error?.code;
+        const errorStatus = response.error?.status;
         console.warn('🔍 useChatMessages - Detected Error Code:', errorCode);
-        // Fallback chain for error message: response.message -> response.error.message -> default
-        const errorMessage = response.message || response.error?.message || 'I apologize, but I\'m having trouble connecting right now.';
+        console.warn('🔍 useChatMessages - Detected Error Status:', errorStatus);
 
-        if (errorCode === 'INSUFFICIENT_CREDITS') {
+        // Determine if it's an insufficient credits error
+        const isCreditsError = errorCode === 'INSUFFICIENT_CREDITS' || errorStatus === 402;
+
+        // Use a better message for credit errors, otherwise use backend message or fallback
+        const errorMessage = isCreditsError 
+          ? 'You have exhausted your chat credits. Please purchase a credit package to continue.'
+          : (response.message || response.error?.message || 'I apologize, but I\'m having trouble connecting right now.');
+
+        if (isCreditsError) {
           setIsInsufficientCredits(true);
           setInsufficientCreditsMessage(errorMessage);
-          setInsufficientCreditsCode(errorCode);
+          setInsufficientCreditsCode('INSUFFICIENT_CREDITS');
           
           // Also add an AI message so the error is visible in the chat history
           setMessages(prev => [...prev, {

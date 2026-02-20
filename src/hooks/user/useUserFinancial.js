@@ -8,7 +8,6 @@ export const useUserFinancial = (isAuthenticated, setRecentActivity) => {
     const [connectedAccounts, setConnectedAccounts] = useState([]);
     const [isInstitutionSearchOpen, setIsInstitutionSearchOpen] = useState(false);
     const [showBankConnectionModal, setShowBankConnectionModal] = useState(false);
-    const [shouldOpenPlaid, setShouldOpenPlaid] = useState(false);
     const plaidLinkRef = useRef(null);
 
     const [mortgageData, setMortgageData] = useState(null);
@@ -64,7 +63,7 @@ export const useUserFinancial = (isAuthenticated, setRecentActivity) => {
                     // Fallback: Use connected accounts as "Activity" if no transactions yet
                     // Creating "Account Connected" activity items
                     const accountActivity = accounts.map(acc => ({
-                        id: `acc-${acc.id}`,
+                        id: `acc-${acc.id || acc.account_id || acc.persistent_account_id || Math.random().toString(36).substring(7)}`,
                         title: 'Bank Account Connected',
                         description: `Connected ${acc.name} (${acc.mask || '****'})`,
                         timestamp: new Date(acc.connectedAt || Date.now()).toLocaleDateString(),
@@ -98,15 +97,6 @@ export const useUserFinancial = (isAuthenticated, setRecentActivity) => {
         fetchActivity();
     }, [isAuthenticated, setRecentActivity]);
 
-    useEffect(() => {
-        if (shouldOpenPlaid) {
-            const timer = setTimeout(() => {
-                const plaidButton = plaidLinkRef.current?.querySelector('button');
-                if (plaidButton) plaidButton.click();
-            }, 100);
-            return () => clearTimeout(timer);
-        }
-    }, [shouldOpenPlaid]);
 
     const handlePlaidSuccess = useCallback(async (publicToken, metadata) => {
         console.log('✅ Plaid Link successful:', metadata);
@@ -299,8 +289,6 @@ export const useUserFinancial = (isAuthenticated, setRecentActivity) => {
         setIsInstitutionSearchOpen,
         showBankConnectionModal,
         setShowBankConnectionModal,
-        shouldOpenPlaid,
-        setShouldOpenPlaid,
         plaidLinkRef,
         mortgageData,
         recurringData,

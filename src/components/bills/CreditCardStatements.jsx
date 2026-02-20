@@ -73,13 +73,6 @@ export default function CreditCardStatements({ liabilityBills, onViewTransaction
               key={bill.id}
               className="relative rounded-xl border border-gray-100 bg-gradient-to-r from-gray-50 to-white p-4 hover:shadow-md transition-shadow"
             >
-              {/* Overdue badge */}
-              {isOverdue && (
-                <Badge variant="destructive" className="absolute top-3 right-3 text-xs">
-                  Overdue
-                </Badge>
-              )}
-
               <div className="flex flex-col sm:flex-row sm:items-start gap-4">
                 {/* Card icon + name */}
                 <div className="flex items-center gap-3 min-w-[180px]">

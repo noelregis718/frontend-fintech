@@ -403,8 +403,8 @@ export const SpendingVelocityChart = ({ transactions, loading = false }) => {
             <div className="bg-slate-50 rounded-2xl border border-slate-200 py-4 pl-4 pr-4 flex-1 flex flex-col justify-center hover:shadow-md transition-all duration-300">
                 <div className="flex items-center justify-between mb-4">
                     <div>
-                        <span className="block text-xs font-black text-slate-800 uppercase tracking-widest">Baseline Spend</span>
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Projected Minimum</span>
+                        <span className="block text-[12px] font-black text-[#64748b] tracking-tighter">Baseline Spend</span>
+                        <span className="block text-[12px] font-black text-[#64748b] tracking-tighter">Projected Minimum</span>
                     </div>
                     <div className="h-2 w-8 bg-slate-200 rounded-full" />
                 </div>
@@ -796,8 +796,8 @@ export const ScatterInsightsCard = ({ transactions }) => {
                             <ResponsiveContainer width="100%" height="100%">
                                 <ScatterChart margin={{ top: 28, right: 33, bottom: 50, left: 23 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                                    <XAxis type="number" dataKey="x" name="Days Since" stroke="#94a3b8" fontSize={10} tick={{ fill: '#64748b' }}><Label value="Days since Transaction" offset={-25} position="insideBottom" className="text-[9px] font-black uppercase tracking-tighter fill-slate-400" /></XAxis>
-                                    <YAxis type="number" dataKey="amount" name="Value" stroke="#94a3b8" fontSize={10} tickFormatter={(v) => `$${v}`} tick={{ fill: '#64748b' }}><Label value="Value ($)" angle={-90} position="insideLeft" offset={-10} className="text-[9px] font-black uppercase tracking-tighter fill-slate-400" /></YAxis>
+                                    <XAxis type="number" dataKey="x" name="Days Since" stroke="#94a3b8" fontSize={10} tick={{ fill: '#64748b' }}><Label value="Days Since Transaction" offset={-25} position="insideBottom" className="text-[12px] font-black tracking-tighter fill-slate-400" /></XAxis>
+                                    <YAxis type="number" dataKey="amount" name="Value" stroke="#94a3b8" fontSize={10} tickFormatter={(v) => `$${v}`} tick={{ fill: '#64748b' }}><Label value="Value ($)" angle={-90} position="insideLeft" offset={-10} className="text-[12px] font-black tracking-tighter fill-slate-400" /></YAxis>
                                     <ZAxis type="number" dataKey="z" range={[50, 400]} />
                                     <Tooltip cursor={{ strokeDasharray: '3 3' }} content={({ active, payload }) => {
                                         if (active && payload && payload.length) {

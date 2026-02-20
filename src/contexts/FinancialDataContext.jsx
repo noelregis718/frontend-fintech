@@ -228,20 +228,42 @@ const fetchReceipts = async () => {
 const fetchLiabilities = async () => {
   try {
     const response = await PlaidService.getLiabilities();
-    if (response?.success && response.data) {
-      // Logic to handle nested response.data.data structure from PlaidService
-      const payload = response.data.data || response.data || {};
+    console.log('🔍 fetchLiabilities: Raw response:', response);
 
-      // If it has credit, mortgage, student keys directly (as per user example)
-      if (payload.credit || payload.mortgage || payload.student) {
-        return payload;
+    if (response?.success && response.data) {
+      // The backend often wraps the actual data in another .data property
+      // Or it might return it directly. We'll check both.
+      const rawData = response.data;
+      let payload = rawData.data || rawData;
+
+      // Ensure we have an object to work with
+      if (!payload || typeof payload !== 'object') {
+        console.warn('⚠️ fetchLiabilities: Payload is not an object:', payload);
+        return { credit: [], mortgage: [], student: [] };
       }
 
-      // Fallback or deeper nesting checks
-      return payload.liabilities || payload;
+      console.log('🔍 fetchLiabilities: Extracted payload:', payload);
+
+      // Handle the case where liabilities might be nested under a 'liabilities' key
+      if (payload.liabilities && typeof payload.liabilities === 'object') {
+        payload = payload.liabilities;
+      }
+
+      // Check if we have the expected structure
+      if (payload.credit || payload.mortgage || payload.student) {
+        return {
+          credit: Array.isArray(payload.credit) ? payload.credit : [],
+          mortgage: Array.isArray(payload.mortgage) ? payload.mortgage : [],
+          student: Array.isArray(payload.student) ? payload.student : []
+        };
+      }
+
+      console.warn('⚠️ fetchLiabilities: Payload missing expected keys, returning as-is if it looks like a list');
+      return payload;
     }
     return { credit: [], mortgage: [], student: [] };
   } catch (error) {
+    console.error('❌ fetchLiabilities: Error fetching liabilities:', error);
     throw normalizeError(error, 'Failed to fetch liabilities data');
   }
 };
@@ -507,7 +529,7 @@ export const FinancialDataProvider = ({ children }) => {
     receiptsError: receiptsQuery.error?.message || null,
     refetchReceipts: () => invalidate(['financial', 'receipts']),
 
-    liabilities: liabilitiesQuery.data || [],
+    liabilities: liabilitiesQuery.data || { credit: [], mortgage: [], student: [] },
     liabilitiesLoading: liabilitiesQuery.isFetching,
     liabilitiesError: liabilitiesQuery.error?.message || null,
     refetchLiabilities: () => invalidate(['financial', 'liabilities']),

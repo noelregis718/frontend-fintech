@@ -79,22 +79,38 @@ export default function Goals() {
 
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
-      const timeoutId = setTimeout(() => {
-        refetch();
-        fetchAnalytics();
-        fetchKycStatus();
-      }, 2000);
-      return () => clearTimeout(timeoutId);
-    }
-  }, [isAuthenticated, authLoading, refetch]);
-
-  useDataRefresh(() => {
-    if (isAuthenticated && !authLoading) {
-      refetch();
-      fetchAnalytics();
+      // Initial fetch of KYC status and baseline data
       fetchKycStatus();
     }
-  }, [isAuthenticated, authLoading, refetch]);
+  }, [isAuthenticated, authLoading]);
+
+  useEffect(() => {
+    // Only fetch goals/analytics if we have KYC status AND (it's complete OR we don't have an access error yet)
+    if (isAuthenticated && !authLoading && kycStatus) {
+      const isKycComplete = kycStatus?.isComplete || kycStatus?.hasUnitCustomer || kycStatus?.unitCustomerId;
+
+      // Gatekeeper: Only fetch if KYC is definitely complete
+      // OR if we're willing to try once (but we should probably just wait for KYC)
+      if (isKycComplete) {
+        refetch();
+        fetchAnalytics();
+      } else if (!accessError) {
+        console.log('⏳ KYC incomplete and no access error yet, checking analytics once...');
+        fetchAnalytics();
+      }
+    }
+  }, [isAuthenticated, authLoading, kycStatus, accessError, refetch]);
+
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading && kycStatus) {
+      const isKycComplete = kycStatus?.isComplete || kycStatus?.hasUnitCustomer || kycStatus?.unitCustomerId;
+      if (isKycComplete) {
+        refetch();
+        fetchAnalytics();
+      }
+      fetchKycStatus();
+    }
+  }, [isAuthenticated, authLoading, kycStatus, accessError, refetch]);
 
   useEffect(() => {
     if (location.state?.openAddGoal) setShowForm(true);

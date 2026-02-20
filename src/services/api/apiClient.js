@@ -9,18 +9,7 @@ axios.defaults.withCredentials = true;
 // Use backend API via nginx proxy
 const API_BASE_URL = ENV.apiUrl || 'https://ankfin.com/api/';
 
-// Debug: Log the final API base URL
-console.log('🔍 Final API Base URL:', API_BASE_URL);
-console.log('🔍 ENV.useMsw:', ENV.useMsw);
-console.log('🔍 API_CONFIG.baseURL:', API_CONFIG.baseURL);
-console.log('🔍 ENV.apiUrl:', ENV.apiUrl);
-
-console.log('🚀 API Client initialized with:', {
-	baseURL: API_BASE_URL,
-	environment: ENV.nodeEnv,
-	useMsw: ENV.useMsw,
-	usePostmanMock: ENV.usePostmanMock
-});
+// Redundant logging removed.
 
 // Rate limiting configuration for real backend API
 const RATE_LIMIT_CONFIG = {
@@ -51,13 +40,10 @@ const throttleRequest = async (config) => {
 
 	if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
 		const waitTime = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
-		console.log(`⏳ Throttling request, waiting ${waitTime}ms...`);
 		await new Promise(resolve => setTimeout(resolve, waitTime));
 	}
 
 	lastRequestTime = Date.now();
-
-	console.log('🔍 ThrottleRequest config:', config);
 
 	// Use the original axios instance with the same baseURL as apiClient
 	return axios({
@@ -75,7 +61,6 @@ const retryWithBackoff = async (config, attempt = 0) => {
 		// Only retry for 429 errors, not for 400 or other errors
 		if (error.response?.status === 429 && attempt < RATE_LIMIT_CONFIG.maxRetries) {
 			const delay = calculateDelay(attempt);
-			console.log(`🔄 Rate limit hit (attempt ${attempt + 1}/${RATE_LIMIT_CONFIG.maxRetries + 1}), waiting ${Math.round(delay)}ms...`);
 
 			// Wait before retrying
 			await new Promise(resolve => setTimeout(resolve, delay));
@@ -88,7 +73,7 @@ const retryWithBackoff = async (config, attempt = 0) => {
 
 const apiClient = axios.create({
 	baseURL: API_BASE_URL, // Use environment-based API URL
-	timeout: 30000, // Increased timeout for real backend API
+	timeout: 300000, // Increased timeout for real backend API (300s)
 	withCredentials: true,
 	headers: {
 		'Content-Type': 'application/json'
@@ -109,7 +94,6 @@ apiClient.request = function dedupedRequest(config) {
   const key = `${method}:${url}:${data}:${params}`;
 
   if (inFlightRequests.has(key)) {
-    console.log('🧊 De-duplicated in-flight request:', key);
     return inFlightRequests.get(key);
   }
 
@@ -138,52 +122,9 @@ apiClient.interceptors.request.use(
 
 		const token = getToken();
 
-		// Enhanced debug authentication
-		console.log(`🔐 Auth check for ${config.method?.toUpperCase()} ${config.url}:`, {
-			token: token ? '✅ Present' : '❌ Missing',
-			tokenPreview: token ? `${token.substring(0, 20)}...` : 'None',
-			tokenLength: token ? token.length : 0,
-			hasToken: !!token,
-			url: config.url,
-			method: config.method
-		});
-
 		if (token) {
 			config.headers.Authorization = `Bearer ${token}`;
-			console.log(`✅ Authorization header set: Bearer ${token.substring(0, 20)}...`);
-		} else {
-			console.warn(`⚠️ No token found for request: ${config.method?.toUpperCase()} ${config.url}`);
-			console.warn(`⚠️ Available localStorage keys:`, Object.keys(localStorage));
 		}
-
-		// Add request logging for debugging
-		console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
-			baseURL: config.baseURL,
-			fullURL: `${config.baseURL}${config.url}`,
-			headers: config.headers,
-			data: config.data,
-			method: config.method
-		});
-
-		// Log the actual request being made
-		console.log(`🔍 Making ${config.method?.toUpperCase()} request to: ${config.baseURL}${config.url}`);
-
-		// Check if URL is being modified
-		if (config.url && config.url.includes(':1')) {
-			console.error('🚨 MALFORMED URL DETECTED:', config.url);
-			console.error('🚨 Config object:', config);
-			console.error('🚨 Full URL would be:', `${config.baseURL}${config.url}`);
-		}
-
-		// Log the final request configuration with detailed headers
-		console.log('🔍 Final request config:', {
-			method: config.method,
-			url: config.url,
-			baseURL: config.baseURL,
-			fullURL: `${config.baseURL}${config.url}`,
-			headers: config.headers,
-			authorizationHeader: config.headers.Authorization ? '✅ Present' : '❌ Missing'
-		});
 
 		return config;
 	},
@@ -196,25 +137,9 @@ apiClient.interceptors.request.use(
 // Enhanced response interceptor with proper refresh token queue handling
 apiClient.interceptors.response.use(
 	(response) => {
-		// Add response logging for debugging
-		console.log(`✅ API Response: ${response.status} ${response.config.url}`, {
-			data: response.data
-		});
-
 		return response;
 	},
 	async (error) => {
-		console.error('❌ Response Error:', {
-			message: error.message,
-			status: error.response?.status,
-			statusText: error.response?.statusText,
-			url: error.config?.url,
-			baseURL: error.config?.baseURL,
-			fullURL: error.config ? `${error.config.baseURL}${error.config.url}` : 'Unknown',
-			data: error.response?.data,
-			headers: error.response?.headers
-		});
-
 		if (error.config?.skipAuthRefresh) {
 			console.warn('⚠️ Refresh token request failed, skipping automatic retry to prevent loop.');
 			return Promise.reject(error);
@@ -234,16 +159,13 @@ apiClient.interceptors.response.use(
 			return retryWithBackoff(error.config);
 		}
 
-		// Handle 400 Bad Request errors - don't retry, just log and pass through
+		// Handle 400 Bad Request errors - pass through
 		if (error.response?.status === 400) {
-			console.error('❌ Bad Request (400) - not retrying:', error.response?.data);
 			// Don't retry 400 errors, just pass them through
 		}
 
 		// Handle 401 Unauthorized errors - use tokenRefreshService for coordination
 		if (error.response?.status === 401 && !error.config.__isRetryRequest) {
-			console.log('🔐 Unauthorized (401), attempting token refresh via service...');
-			console.log('🔄 Request endpoint:', error.config?.url);
 
 			// If already refreshing, queue this request
 			if (isRefreshing) {

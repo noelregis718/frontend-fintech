@@ -39,7 +39,7 @@ const BudgetForecastCard = ({
                                     today.setHours(0, 0, 0, 0);
                                     return Array.from({ length: 10 }, (_, i) => {
                                         const d = new Date(today);
-                                        d.setDate(today.getDate() + i + 1);
+                                        d.setDate(today.getDate() + i);
                                         let dayTotal = 0;
                                         let items = [];
                                         if (Array.isArray(bills)) {

@@ -375,21 +375,39 @@ export const RefundsSnapshotCard = ({ amount = 0 }) => {
 };
 
 // Debt & Credit Utilization Card Component
+const toTitleCase = (str) => {
+    if (!str) return "";
+    return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+};
+
 export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts = [], loading = false }) => {
     const colors = ["bg-teal-400", "bg-orange-400", "bg-rose-400", "bg-blue-400", "bg-purple-400", "bg-indigo-400"];
 
+
     const mappedCards = React.useMemo(() => {
-        console.log('🚀 DebtCreditUtilizationCard - Incoming Liabilities:', liabilities);
+        console.log('🚀 DebtCreditUtilizationCard: Incoming Liabilities:', liabilities);
+        console.log('🚀 DebtCreditUtilizationCard: Incoming Accounts:', accounts);
+
         if (!liabilities) return [];
+
+        const processedIds = new Set();
 
         const all = [
             ...(liabilities.credit || []).map(l => {
                 const matchedAccount = accounts.find(a => a.account_id === l.account_id);
-                const accountName = matchedAccount?.name || matchedAccount?.official_name || l.name || "Credit Card";
+                processedIds.add(l.account_id);
+                const accountName = toTitleCase(matchedAccount?.name || matchedAccount?.official_name || l.name || "Credit Card");
+
+                // Fallback balance logic: If current balance is missing from both liability and account,
+                // check if statement balance exists. This handles cases where data is incomplete.
+                const currentBalance = l.balances?.current ?? matchedAccount?.balances?.current ?? l.last_statement_balance ?? 0;
+                const limitAmount = l.balances?.limit ?? matchedAccount?.balances?.limit ?? (l.balances?.available ? (l.balances.current + l.balances.available) : 0);
+
                 return {
+                    id: l.account_id,
                     name: accountName,
-                    current: l.balances?.current || 0,
-                    limit: l.balances?.limit || (l.balances?.available ? (l.balances.current + l.balances.available) : 0),
+                    current: currentBalance,
+                    limit: limitAmount || (currentBalance > 0 ? currentBalance : 1), // Avoid division by zero
                     paid: l.last_payment_amount || 0,
                     lastPaymentDate: l.last_payment_date || null,
                     leftToPay: l.last_statement_balance || 0,
@@ -402,11 +420,16 @@ export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts 
             }),
             ...(liabilities.mortgage || []).map(l => {
                 const matchedAccount = accounts.find(a => a.account_id === l.account_id);
-                const accountName = matchedAccount?.name || matchedAccount?.official_name || l.name || "Mortgage";
+                processedIds.add(l.account_id);
+                const accountName = toTitleCase(matchedAccount?.name || matchedAccount?.official_name || l.name || "Mortgage");
+
+                const currentBalance = l.balances?.current ?? matchedAccount?.balances?.current ?? 0;
+
                 return {
+                    id: l.account_id,
                     name: accountName,
-                    current: l.balances?.current || 0,
-                    limit: (l.balances?.current || 0) + (l.next_payment_due_date ? 1000 : 0),
+                    current: currentBalance,
+                    limit: currentBalance + (l.next_payment_due_date ? 1000 : 0),
                     paid: l.last_payment_amount || 0,
                     lastPaymentDate: l.last_payment_date || null,
                     leftToPay: l.next_payment_amount || 0,
@@ -419,11 +442,16 @@ export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts 
             }),
             ...(liabilities.student || []).map(l => {
                 const matchedAccount = accounts.find(a => a.account_id === l.account_id);
-                const accountName = matchedAccount?.name || matchedAccount?.official_name || l.name || "Student Loan";
+                processedIds.add(l.account_id);
+                const accountName = toTitleCase(matchedAccount?.name || matchedAccount?.official_name || l.name || "Student Loan");
+
+                const currentBalance = l.balances?.current ?? matchedAccount?.balances?.current ?? 0;
+
                 return {
+                    id: l.account_id,
                     name: accountName,
-                    current: l.balances?.current || 0,
-                    limit: (l.balances?.current || 0) + 1,
+                    current: currentBalance,
+                    limit: currentBalance + 1,
                     paid: l.last_payment_amount || 0,
                     lastPaymentDate: l.last_payment_date || null,
                     leftToPay: l.minimum_payment_amount || 0,
@@ -434,14 +462,33 @@ export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts 
                     type: 'student'
                 };
             })
-        ].filter(card => {
-            // More permissive filter: show if it has a name and exists, even if values are 0
-            // But valid accounts usually have some balance or limit.
-            // Let's allow 0 limit if current balance is present, or if it's just a valid account object.
-            return true;
+        ];
+
+        // Fallback: If liabilities object is empty or missing accounts, 
+        // sweep the general accounts list for any 'credit' type accounts not yet processed.
+        accounts.forEach(acc => {
+            if (!processedIds.has(acc.account_id) &&
+                (acc.type === 'credit' || acc.type === 'loan' || acc.subtype === 'credit card')) {
+                all.push({
+                    id: acc.account_id,
+                    name: toTitleCase(acc.name || acc.official_name || "Credit Account"),
+                    current: acc.balances?.current || 0,
+                    limit: acc.balances?.limit || (acc.balances?.available ? (acc.balances.current + acc.balances.available) : 0),
+                    paid: 0,
+                    lastPaymentDate: null,
+                    leftToPay: 0,
+                    minPayment: 0,
+                    nextDueDate: null,
+                    isOverdue: false,
+                    apr: 0,
+                    type: acc.type === 'loan' ? 'mortgage' : 'credit'
+                });
+                processedIds.add(acc.account_id);
+            }
         });
 
-        console.log('🚀 DebtCreditUtilizationCard - Mapped Cards:', all);
+        console.log('🚀 DebtCreditUtilizationCard: Final Mapped Cards:', all);
+
         return all.map((card, i) => {
             const pct = Math.min(100, Math.round((card.current / (card.limit || 1)) * 100));
             const status = pct < 30 ? 'Low' : pct < 60 ? 'Moderate' : 'High';
@@ -459,17 +506,54 @@ export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts 
 
     const cards = mappedCards.length > 0 ? mappedCards : [];
 
-    const avgEmpiricalApr = React.useMemo(() => {
-        if (cards.length === 0) return 0;
+    const { avgUtilization, avgApr } = React.useMemo(() => {
+        if (cards.length === 0) return { avgUtilization: 0, avgApr: 0 };
+
+        // Utilization Calculation: (Total Current / Total Limit) * 100
         const totalBalance = cards.reduce((sum, c) => sum + c.current, 0);
-        if (totalBalance === 0) return cards.reduce((sum, c) => sum + (c.apr || 0), 0) / cards.length;
+        const totalLimit = cards.reduce((sum, c) => sum + (c.limit || 0), 0);
+        let calculatedUtilization = creditHealth?.averageUtilization ?? creditHealth?.avg_utilization ?? 0;
 
-        const weightedSum = cards.reduce((sum, c) => sum + (c.current * (c.apr || 0)), 0);
-        return weightedSum / totalBalance;
-    }, [cards]);
+        // If backend doesn't provide utilization or it's 0, calculate it from the cards
+        if (!calculatedUtilization && totalLimit > 0) {
+            calculatedUtilization = (totalBalance / totalLimit) * 100;
+        }
 
-    const avgApr = avgEmpiricalApr || 0;
-    const avgUtilization = creditHealth?.averageUtilization ?? creditHealth?.avg_utilization ?? 0;
+        // APR Calculation: Prioritize backend average if available
+        let calculatedApr = creditHealth?.averageApr ?? creditHealth?.avg_apr ?? creditHealth?.average_apr ?? 0;
+
+        // If backend provided 0 (or is missing), calculate from cards
+        if (calculatedApr === 0) {
+            if (totalBalance === 0) {
+                // Simple average if no balances
+                const aprsWithValues = cards.filter(c => (c.apr || 0) > 0);
+                if (aprsWithValues.length > 0) {
+                    calculatedApr = aprsWithValues.reduce((sum, c) => sum + c.apr, 0) / aprsWithValues.length;
+                } else {
+                    calculatedApr = cards.reduce((sum, c) => sum + (c.apr || 0), 0) / cards.length;
+                }
+            } else {
+                // Weighted average by balance
+                const weightedSum = cards.reduce((sum, c) => sum + (c.current * (c.apr || 0)), 0);
+                calculatedApr = weightedSum / totalBalance;
+
+                // If weighted average is still 0 (e.g. balance is on 0% APR account), 
+                // but other accounts have APRs, use simple average of non-zero APRs as last resort
+                if (calculatedApr === 0) {
+                    const nonZeroAprs = cards.filter(c => (c.apr || 0) > 0).map(c => c.apr);
+                    if (nonZeroAprs.length > 0) {
+                        calculatedApr = nonZeroAprs.reduce((a, b) => a + b, 0) / nonZeroAprs.length;
+                    }
+                }
+            }
+        }
+
+        return {
+            avgApr: calculatedApr || 0,
+            avgUtilization: Math.round(calculatedUtilization || 0)
+        };
+    }, [cards, creditHealth]);
+
     const healthStatus = avgUtilization < 30 ? "Excellent" : avgUtilization < 60 ? "Healthy" : "High";
     const healthColor = avgUtilization < 60 ? "text-emerald-600" : "text-amber-600";
 
@@ -505,103 +589,79 @@ export const DebtCreditUtilizationCard = ({ liabilities, creditHealth, accounts 
     return (
         <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
             <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
-                <CardHeader className="p-6 pb-2">
-                    <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">Debt & Credit Utilization</CardTitle>
+                <CardHeader className="p-6 pb-0">
+                    <CardTitle className="text-lg font-bold text-[#111827] tracking-tight">Debt & Credit Utilization</CardTitle>
                 </CardHeader>
                 <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
-                    <div className="space-y-6 flex-1">
+                    <div className="space-y-6 flex-1 mt-2">
                         {cards.map((card, i) => (
                             <div key={i} className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-sm font-black text-slate-900 tracking-tight">{card.name}</span>
-                                    </div>
-                                    <div className="text-[11px] font-bold text-slate-500 uppercase">
-                                        {(card.limit > 0 || card.current > 0) ? (
-                                            <>
-                                                <span className="text-slate-900 font-black">${card.current.toLocaleString()}</span>
-                                                {card.limit > 0 && ` / $${card.limit.toLocaleString()}`}
-                                            </>
-                                        ) : (
-                                            <span className="text-slate-400 italic"></span>
-                                        )}
-                                    </div>
+                                    <span className="text-[15px] font-bold text-[#111827] tracking-tight">{card.name}</span>
                                 </div>
-                                <div className="relative h-2.5 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200 shadow-inner">
+
+                                <div className="relative h-[9px] w-full bg-[#f1f5f9] rounded-full overflow-hidden">
                                     <div className={`h-full ${card.color} transition-all duration-1000 shadow-sm`} style={{ width: `${card.pct}%` }} />
                                 </div>
-                                <div className="flex items-center justify-between text-[11px] font-black text-slate-900 uppercase tracking-tighter mt-1.5 flex-wrap gap-y-1">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                        <div className="flex items-center gap-1">
-                                            <span className="text-emerald-600">
-                                                Paid: ${card.paid.toLocaleString()}
-                                                {card.lastPaymentDate && (
-                                                    <span className="text-emerald-600/70 font-bold ml-1">
-                                                        ({new Date(card.lastPaymentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})
-                                                    </span>
-                                                )}
-                                            </span>
-                                            <span className="text-slate-300">|</span>
-                                            <span className="text-slate-500 font-bold">Min: ${card.minPayment.toLocaleString()}</span>
-                                        </div>
-                                        <div className="hidden sm:inline text-slate-300 mx-0.5">|</div>
-                                        <div className="flex items-center gap-1">
-                                            <span className="text-rose-600">Left: ${card.leftToPay.toLocaleString()}</span>
-                                        </div>
+
+                                <div className="flex flex-col gap-1">
+                                    <div className="flex items-center gap-2 text-[10px] font-black tracking-tight whitespace-nowrap">
+                                        <span className="text-[#10b981]">
+                                            Paid: ${card.paid.toLocaleString()}
+                                            {card.lastPaymentDate && (
+                                                <span className="text-[#10b981]/70 ml-1">
+                                                    ({new Date(card.lastPaymentDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span className="text-slate-300">|</span>
+                                        <span className="text-[#64748b]">Min: ${card.minPayment.toLocaleString()}</span>
+                                        <span className="text-slate-300">|</span>
+                                        <span className="text-[#ef4444]">Left: ${card.leftToPay.toLocaleString()}</span>
                                     </div>
-                                    <div className="flex items-center gap-2 w-full sm:w-auto mt-1 sm:mt-0 justify-between sm:justify-end">
-                                        <div className="flex items-center gap-2">
-                                            {card.isOverdue && (
-                                                <span className="bg-rose-100 text-rose-700 px-1.5 py-0.5 rounded text-[9px] font-black tracking-wide border border-rose-200">
-                                                    OVERDUE
-                                                </span>
-                                            )}
-                                            {card.nextDueDate && (
-                                                <span className={`${card.isOverdue ? 'text-rose-600 font-black' : 'text-slate-500 font-bold'}`}>
-                                                    Due: {new Date(card.nextDueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                                </span>
-                                            )}
+
+                                    <div className="flex items-center gap-2 text-[10px] font-black tracking-tight flex-wrap">
+                                        {card.nextDueDate && (
+                                            <span className={card.isOverdue ? "text-[#ef4444]" : "text-[#64748b]"}>
+                                                Due: {new Date(card.nextDueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                            </span>
+                                        )}
+                                        {(card.nextDueDate) && <span className="text-slate-300">|</span>}
+                                        <div className="flex items-center gap-1">
+                                            <span className="text-[#111827]">{card.pct}% Utilization</span>
+                                            <span className={card.statusColor}>({card.status})</span>
                                         </div>
-                                        <div className="flex items-center gap-2">
-                                            {card.nextDueDate && <span className="text-slate-300">|</span>}
-                                            <span>{card.pct}% utilization <span className={card.statusColor}>({card.status})</span></span>
-                                            {card.apr > 0 && (
-                                                <>
-                                                    <span className="text-slate-300">|</span>
-                                                    <span className="text-slate-600 font-bold">{card.apr}% APR</span>
-                                                </>
-                                            )}
-                                        </div>
+                                        <span className="text-slate-300">|</span>
+                                        <span className="text-[#64748b]">{card.apr}% Apr</span>
                                     </div>
                                 </div>
                             </div>
                         ))}
                     </div>
 
-                    <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-xl border border-slate-200 hover:shadow-2xl transition-all duration-300">
-                        {/* Recommendation removed */}
+                    <div className="mt-6 mx-0 bg-[#f1f5f9] rounded-lg p-6 border border-slate-200 shadow-sm">
+                        <div className="grid grid-cols-2 gap-0 relative">
+                            {/* Vertical Separator */}
+                            <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-300 -translate-x-1/2" />
 
-                        <div className="grid grid-cols-2 gap-4 mb-6 pt-1 leading-none">
-                            <div className="space-y-1.5">
-                                <div className="text-[11px] font-black text-slate-400 uppercase tracking-tighter">Avg. Utilization</div>
-                                <div className="flex items-baseline gap-1">
-                                    <span className="text-xl font-black text-slate-900">{avgUtilization}%</span>
-                                    <span className={`text-[11px] font-bold ${healthColor} flex items-center gap-0.5`}>{healthStatus}</span>
+                            <div className="space-y-1 pr-4">
+                                <div className="text-[12px] font-black text-[#64748b] tracking-tighter">Avg. Utilization</div>
+                                <div className="flex flex-col">
+                                    <span className="text-lg font-bold text-[#111827] tracking-tight">{avgUtilization}%</span>
+                                    <span className={`text-[11px] font-black ${healthColor} -mt-0.5`}>{healthStatus}</span>
                                 </div>
                             </div>
-                            <div className="space-y-1.5 text-right">
-                                <div className="text-[11px] font-black text-slate-400 uppercase tracking-tighter">Avg. APR</div>
+                            <div className="space-y-1 text-right pl-4">
+                                <div className="text-[12px] font-black text-[#64748b] tracking-tighter">Avg. Apr</div>
                                 <div className="flex items-baseline justify-end gap-1">
-                                    <span className="text-xl font-black text-slate-900">{avgApr.toFixed(2)}%</span>
+                                    <span className="text-lg font-bold text-[#111827] tracking-tight">{avgApr.toFixed(2)}%</span>
                                 </div>
                             </div>
                         </div>
                     </div>
-
-
                 </CardContent>
             </Card>
-        </div >
+        </div>
     );
 };
 
@@ -675,7 +735,7 @@ export const SavingsInvestmentCard = ({ goals = [] }) => {
                                 </ResponsiveContainer>
                             ) : (
                                 <div className="h-full w-full flex flex-col items-center justify-center text-slate-400">
-                                    <p className="text-xs font-bold uppercase tracking-widest">No Active Savings Goals</p>
+                                    <p className="text-xs font-bold tracking-widest">No Active Savings Goals</p>
                                 </div>
                             )}
                         </div>
@@ -683,7 +743,7 @@ export const SavingsInvestmentCard = ({ goals = [] }) => {
                             {activeGoals.map((g, i) => (
                                 <div key={i} className="flex items-center gap-1.5">
                                     <div className="w-2 h-2 rounded-full" style={{ backgroundColor: chartConfig[`goal_${i}`]?.color }} />
-                                    <span className="text-[10px] font-black text-slate-900 uppercase truncate max-w-[100px]">{g.title}</span>
+                                    <span className="text-[10px] font-black text-slate-900 truncate max-w-[100px]">{toTitleCase(g.title || g.name)}</span>
                                 </div>
                             ))}
                         </div>
@@ -693,19 +753,19 @@ export const SavingsInvestmentCard = ({ goals = [] }) => {
                         <div className="grid grid-cols-2 gap-8 mb-6">
                             <div>
                                 <div className="text-2xl font-black text-slate-900 tracking-tighter">${(metrics.totalSaved || 0).toLocaleString()}</div>
-                                <div className="text-[10px] font-black text-slate-900 uppercase tracking-tighter">Total Saved</div>
+                                <div className="text-[12px] font-black text-[#64748b] tracking-tighter">Total Saved</div>
                             </div>
                             <div>
                                 <div className="text-2xl font-black text-slate-900 tracking-tighter flex items-baseline gap-1">
-                                    ${(metrics.monthlyRate || 0).toLocaleString()}<span className="text-xs text-slate-900/60 font-black">/mo</span>
+                                    ${(metrics.monthlyRate || 0).toLocaleString()}<span className="text-xs text-[#64748b] font-black">/mo</span>
                                 </div>
-                                <div className="text-[10px] font-black text-slate-900 uppercase tracking-tighter">Contribution Rate</div>
+                                <div className="text-[12px] font-black text-[#64748b] tracking-tighter">Contribution Rate</div>
                             </div>
                         </div>
 
                         <div className="mt-1">
                             <div className="flex justify-between items-center mb-1.5">
-                                <span className="text-[10px] font-black text-slate-900 uppercase tracking-widest">Global Goal Progress</span>
+                                <span className="text-[12px] font-black text-[#64748b] tracking-tighter">Global Goal Progress</span>
                                 <span className="text-[12px] font-black text-slate-900">
                                     {Math.round((metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%
                                 </span>
@@ -718,8 +778,8 @@ export const SavingsInvestmentCard = ({ goals = [] }) => {
                                     className="h-full bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-full shadow-sm"
                                 />
                             </div>
-                            <div className="flex justify-between mt-2 text-[10px] font-black text-slate-900 uppercase tracking-tighter">
-                                <span>${(metrics.totalSaved || 0).toLocaleString()} saved</span>
+                            <div className="flex justify-between mt-2 text-[12px] font-black text-[#64748b] tracking-tighter">
+                                <span>${(metrics.totalSaved || 0).toLocaleString()} Saved</span>
                                 <span>Target: ${(metrics.totalTarget || 0).toLocaleString()}</span>
                             </div>
                         </div>
